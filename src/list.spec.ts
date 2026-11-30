@@ -1247,6 +1247,8 @@ describe('List row reuse', () => {
 
 describe('List value during a whole-value assignment', () => {
   it('is never read back with a row missing', () => {
+    // `let`: the validator reads `list` while the constructor runs, before the assignment
+    // eslint-disable-next-line prefer-const
     let list: List | undefined;
     const seen: any[][] = [];
     const template = new Group({

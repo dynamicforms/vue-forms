@@ -204,7 +204,6 @@ function listView(list: List<any, any>): unknown[] {
     },
   };
 
-  let proxy: unknown[];
   const handler: ProxyHandler<unknown[]> = {
     get(target, key, receiver) {
       const answered = special(key);
@@ -262,7 +261,7 @@ function listView(list: List<any, any>): unknown[] {
       throw new TypeError(`${String(key)} cannot be defined on a list view`);
     },
   };
-  proxy = new Proxy<unknown[]>([], handler);
+  const proxy = new Proxy<unknown[]>([], handler);
   return proxy;
 }
 
@@ -301,9 +300,7 @@ function fieldHandler(field: FieldBase): ProxyHandler<object> {
  * One element has one view: `view(element) === view(element)`, and `view()` of a view returns the same view.
  */
 export function view<V extends View<any>>(of: V): V;
-// eslint-disable-next-line no-redeclare
 export function view<E extends FieldBase>(element: E): View<E>;
-// eslint-disable-next-line no-redeclare
 export function view<E extends FieldBase>(element: E): View<E> {
   if (elements.has(element)) return element as unknown as View<E>;
   const made = views.get(element);
