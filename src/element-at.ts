@@ -14,6 +14,10 @@ function rowIndex(key: string | number): number | undefined {
  * `.`; `''` and `[]` return `root`. A step below a `Group` is a member name, below a `List` a non-negative integer
  * (a number, or digits without leading zeros). A path that continues below an element that is neither a `Group` nor
  * a `List` does not exist.
+ *
+ * It resolves a path that arrives as data, such as a server's field error. `Group.field()` does not take a path: a
+ * member name may contain `.`, and `List` has no `field()`. A path written in the source is read through `view()`,
+ * which is typed.
  */
 export function elementAt(root: FieldBase, path: string | readonly (string | number)[]): FieldBase | undefined {
   const keys = typeof path === 'string' ? (path === '' ? [] : path.split('.')) : path;

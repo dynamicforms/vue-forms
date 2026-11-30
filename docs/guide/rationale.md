@@ -89,3 +89,22 @@ through `instanceof` and module-level `Symbol()` values. A program that loads tw
 build and a CJS build) has two of every class and two of every symbol, so a `Field` built by one copy fails
 `instanceof` in the other. A CommonJS consumer loads the package through `require()` of an ES module, which Node
 supports without a flag from 22.12; on 22.0–22.11 it needs `--experimental-require-module`.
+
+## What the library leaves to the application
+
+An element holds state and the rules over it. Values computed from that state, values loaded for it and the server's
+copy of it are held beside the form:
+
+- **Derived values** are Vue `computed` values and plain functions beside the elements; a factory that builds the
+  state returns them with it. Vue's `computed` already tracks reads through an element, so an element has no
+  `computed` option of its own. A subscription to every change in a subtree is a `ValueChangedAction` on the
+  container.
+- **A value loaded for another value** is a `watch` that writes the result into a field, so it is validated, announced
+  and part of `isChanged`; there is no derived value that is a promise
+  ([A value loaded for another value](/guide/cookbook#a-value-loaded-for-another-value)).
+- **Server state** belongs to a query library, which fetches, caches, invalidates and refetches. The form is built from
+  its first result with `Group.createFromFormData()` and rebinds to each later one while it holds no edits
+  ([Data from a server cache](/guide/cookbook#data-from-a-server-cache)).
+- **The cost of an element** is several times that of a plain reactive value
+  ([Memory per element](/guide/bindings#memory-per-element)); state read and replaced as a whole is held in one `Field`
+  or outside the library.

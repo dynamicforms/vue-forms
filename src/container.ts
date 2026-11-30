@@ -98,6 +98,9 @@ export abstract class Container<T = any, X extends object = Extras> extends Fiel
    * Only actions whose `visibility` is `'full'` are candidates. One candidate is executed if it is `executable`;
    * where it is not, nothing is executed. Two or more candidates in one step are ambiguous: nothing is executed and
    * a warning is logged. Returns undefined where nothing is executed.
+   *
+   * Which action a confirm gesture runs is a property of the form, not of the rendering layer. An action in a bar
+   * has the bar as its `parent`, so `SubmitAction` names its target instead of defaulting to `parent`.
    */
   confirm(params?: any): Promise<any> | undefined {
     return this.command('confirm')?.execute(params);

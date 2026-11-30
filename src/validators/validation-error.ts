@@ -14,6 +14,10 @@ export type ErrorOrigin = 'validator' | 'server' | 'application' | (string & {})
  * The content of an error: what failed, the values it failed with, an English sentence describing it, and its
  * origin. An error the application builds from a server's response has the same content, so a renderer converts
  * validator and server errors to text with one function.
+ *
+ * An error carries nothing to render: the application chooses the text from `code` and `params`, in its own locale
+ * and markup, and falls back to `detail`. A text option beside `code` would be a second channel that bypasses that
+ * translation.
  */
 export interface ErrorDescription {
   /**

@@ -35,6 +35,12 @@ function refuseIndex(index: number, method: string): void {
   if (!Number.isInteger(index)) throw new RangeError(`List.${method}(): the index must be an integer, got ${index}`);
 }
 
+/**
+ * A list of rows. A row is an element bound from the item template (a `Group` by default), holding its own state and
+ * identity, so `v-for` keys and component reuse need nothing extra. A shared definition holding validators and
+ * actions, with a row holding only state in a slot array, would replace every named state access with an indexed
+ * lookup.
+ */
 export class List<R extends FieldBase = Group, X extends object = Extras> extends Container<ListValue<R>, X> {
   get [Symbol.toStringTag](): string {
     return 'List';

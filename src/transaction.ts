@@ -29,7 +29,7 @@ export interface TxStructuralEvent {
 /**
  * The protocol a transaction uses to call its participants. The members are symbol-keyed, so a consumer cannot
  * reach them by name or collide with them, and they are on the prototype, so a walk over an element's own keys
- * does not find them.
+ * does not find them. See the comment above `Omitted` in element-state.ts.
  */
 export const TxCapture = Symbol('Transaction.capture');
 /** whether the element is not sent at all, read without tracking */
@@ -138,6 +138,9 @@ export class Transaction {
    * Records the state of an element the first time the transaction modifies it. The snapshot contains all of the
    * mutable state, not only the part being written: a partial restore would leave the element in a state the form
    * never had.
+   *
+   * Recording cannot be switched off: an operation that can half-apply is what a transaction prevents, and the bulk
+   * paths an opt-out would serve are where a half-applied state does the most damage.
    */
   touch(element: FieldBase): void {
     const entry = this.participant(element);
@@ -397,8 +400,8 @@ class RollbackSignal {}
 export interface TransactionControl {
   /**
    * Undoes everything the transaction has done and ends it, announcing nothing. It unwinds from the point of the
-   * call, so no code after it runs. There are no savepoints: a nested call rolls back the whole transaction it
-   * joined, not only its own part.
+   * call, so no code after it runs and mutates a transaction that is rolled back. There are no savepoints: a nested
+   * call rolls back the whole transaction it joined, not only its own part.
    *
    * @throws TypeError if the transaction the handle belongs to has already closed.
    */
@@ -447,6 +450,9 @@ function rejectThenable(result: unknown): void {
 /**
  * Runs `fn` as one atomic change. Its writes are applied to the elements immediately, and the resulting events are
  * announced once, at the end, for the net result.
+ *
+ * It is a free function, not a method of an element: one transaction is open at a time, held in this module, and
+ * every mutating operation anywhere joins it, so a method on an element would suggest a scope it does not have.
  *
  * A call made while a transaction is open joins it: nothing is committed until the outermost call returns. An
  * exception thrown from `fn` rolls back the whole transaction and is rethrown; `tx.rollback()` rolls it back
