@@ -3,7 +3,7 @@
 ## Supported versions
 
 | Version | Security fixes |
-|---|---|
+| --- | --- |
 | 3.x, pre-releases included (`next`) | yes |
 | 2.x and older | no |
 

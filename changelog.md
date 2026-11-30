@@ -55,7 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every error code the library raises is `<namespace>.<code>` in the namespace `vue-forms`:
 
   | 3.0.0-alpha.2 | 3.0.0-alpha.3 |
-  |---------------|---------------|
+  | --- | --- |
   | `required` | `vue-forms.required` |
   | `pattern` | `vue-forms.pattern` |
   | `min_value` | `vue-forms.min_value` |

@@ -152,7 +152,7 @@ The package follows Semantic Versioning: breaking changes are released only in a
 [migration guide](/guide/migration) with before/after code and in the [changelog](/guide/changelog).
 
 | | Supported |
-|---|---|
+| --- | --- |
 | Vue | `^3.5.2` |
 | Node | 22 or newer; 22.12 or newer for `require()` from CommonJS |
 | Module formats | ESM, with type definitions |

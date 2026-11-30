@@ -65,7 +65,7 @@ Every code the library raises is in the namespace `vue-forms`, exported as `ERRO
 `error.code` with an old code keeps compiling and stops matching.
 
 | 2.0 | 3.0 |
-|-----|-----|
+| --- | --- |
 | `required` | `vue-forms.required` |
 | `pattern` | `vue-forms.pattern` |
 | `min` / `max` / `range` | `vue-forms.min_value` / `vue-forms.max_value` / `vue-forms.value_in_range` |
@@ -435,7 +435,7 @@ it `{}` instead.
 `access` is `'editable'`, and `effectiveEnabled` where `effectiveAccess` is.
 
 | before | after |
-|---|---|
+| --- | --- |
 | `field.enabled = true` | `field.access = 'editable'` |
 | `field.enabled = false` | `field.access = 'disabled'` |
 | a disabled section whose data is still sent | `section.access = 'readonly'` |
@@ -457,7 +457,7 @@ they meant: the element accepts input.
 decides what an element sends or whether it is validated.
 
 | before | after |
-|---|---|
+| --- | --- |
 | `DisplayMode.FULL` | `'full'` |
 | `DisplayMode.INVISIBLE` | `'invisible'` |
 | `DisplayMode.HIDDEN` | `'hidden'` |
@@ -1127,7 +1127,7 @@ handlers run in — newest registration first, reaching the ones before it throu
 `ActionsMap` and calling into it is affected:
 
 | before | after |
-|---|---|
+| --- | --- |
 | `map.get(identifier)` | `map.willTrigger(identifier)` answers whether anything stands there; there is no executor to fetch |
 | `map.triggerChain(identifier, field, ...params)` | `map.trigger(ActionClass, field, ...params)` — `trigger()` no longer runs the eager pass with it |
 | `map.cloneWithoutValidators()` | `field.clearValidators()`, or `map.unregister()` per validator from `map.validators` |
@@ -1763,7 +1763,7 @@ replacement member to bind to.
 Both interfaces are removed. Use the classes in type positions:
 
 | Before | After |
-|--------|-------|
+| --- | --- |
 | `IField` | `FieldBase` |
 | `IField<T>` | `FieldBase<T>` |
 | `IFieldAction` | `FieldActionBase` |

@@ -183,7 +183,7 @@ narrowing.
 ::: details Inherited from FieldBase
 
 | Member | Description |
-|--------|-------------|
+| --- | --- |
 | [`access`](/api/field-base#prop-access) | Whether the element accepts input, what it sends to its container, and whether it is validated |
 | [`bind(data?, overrides?)`](/api/field-base#bind-data-overrides-fieldbase-t-x) | Returns a new element of the same class over `data`, with the same actions and extended properties |
 | [`bindingsOf(declaration)`](/api/field-base#bindingsof-declaration-fieldbase) | Returns every element in the subtree whose `declaration` is the one given |
@@ -228,7 +228,7 @@ sends to `value` and whether it is validated. Both are built once per change, re
 change, and frozen.
 
 | `access` | Accepts input | Sends to `value` | Validated |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `'editable'` | yes | its value | over its value |
 | `'readonly'` | no | its value | over its value |
 | `'disabled'` | no | nothing: the key, or the row, is left out | no |
@@ -274,7 +274,7 @@ list without rows), a `Group` reads `{}` and a `List` reads `[]`. Assigning `nul
 `Group` writes `null` into every member, a `List` releases every row.
 
 | Meaning | Declare it as |
-|---|---|
+| --- | --- |
 | a value | a child with that value, `'editable'` or `'readonly'` |
 | "this holds nothing": the server clears it | a child with value `null`, or a child that is `'disabled-null'` |
 | "this is not part of the form": the server leaves it unchanged | a child that is `'disabled'` |

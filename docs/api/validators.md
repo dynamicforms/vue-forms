@@ -136,19 +136,19 @@ In both cases the run counts as finished, so `validating` returns to `false`, an
 unhandled rejection.
 
 A validator does not re-run by itself once the value is unchanged: assigning the value the field already holds is
-a no-op, so the `vue-forms.validation_failed` error remains until a new run starts. Call `field.validate(true)` (on the field
-or on the `Group` above it) to retry once the service is available. The failure message names no cause. For a more
-specific message, catch inside the validation function and return a custom error, e.g.
+a no-op, so the `vue-forms.validation_failed` error remains until a new run starts. Call `field.validate(true)` (on the
+field or on the `Group` above it) to retry once the service is available. The failure message names no cause. For a
+more specific message, catch inside the validation function and return a custom error, e.g.
 `[new ValidationError('app.unverified', {}, 'Could not verify this value')]`.
 
-[`clearValidators()`](/api/field-base#clearvalidators-void) also cancels pending validation: it removes the validators, empties
-`field.errors` and recomputes validity over the empty list, and a run that settles afterwards (resolved or rejected)
-does not add errors to the field. A field that was invalid therefore fires `ValidChangedAction`, and the `Group` or
-`List` holding it recomputes its own validity. The cancellation applies to the removed validators on every element
-they are removed from, the rows of a `List` included; a validator the element keeps applies its result. The
+[`clearValidators()`](/api/field-base#clearvalidators-void) also cancels pending validation: it removes the validators,
+empties `field.errors` and recomputes validity over the empty list, and a run that settles afterwards (resolved or
+rejected) does not add errors to the field. A field that was invalid therefore fires `ValidChangedAction`, and the
+`Group` or `List` holding it recomputes its own validity. The cancellation applies to the removed validators on every
+element they are removed from, the rows of a `List` included; a validator the element keeps applies its result. The
 cancelled run's signal aborts, so work that checks it stops; the run still completes its own bookkeeping, and
-`validating` returns to `false` when its promise settles. Inside a transaction, a rollback restores the validators
-and the run, and the run's result is applied to the field.
+`validating` returns to `false` when its promise settles. Inside a transaction, a rollback restores the validators and
+the run, and the run's result is applied to the field.
 
 ### Cancelling a run
 
@@ -252,7 +252,7 @@ type RequiredOptions = ValidationErrorOptions & {
 `RequiredOptions` is exported.
 
 | Parameter | Type | Default |
-|-----------|------|---------|
+| --- | --- | --- |
 | `options.trim` | `boolean` | `true` |
 | `options.code` | `string` | `'vue-forms.required'` |
 | `options.detail` | `string` | `'Please enter a value'` |
@@ -271,7 +271,7 @@ new Validators.Pattern(/^\d{4}$/, { code: 'app.pin_format', detail: 'Must be a 4
 ```
 
 | Parameter | Type | Default |
-|-----------|------|---------|
+| --- | --- | --- |
 | `pattern` | `RegExp` | required |
 | `options` | `ValidationErrorOptions` | code `vue-forms.pattern`, detail `'Value must match pattern "{pattern}"'` |
 
@@ -284,7 +284,7 @@ number, a bigint with a bigint, a string with a string (by code unit) and a date
 another type, `NaN` and an invalid date cannot be compared with the bound and fail.
 
 | Parameter | Type | Default |
-|-----------|------|---------|
+| --- | --- | --- |
 | `minValue` | `T` | required |
 | `options` | `ValidationErrorOptions` | code `vue-forms.min_value`, detail `'Value must be larger or equal to {minValue}'` |
 
@@ -297,7 +297,7 @@ number, a bigint with a bigint, a string with a string (by code unit) and a date
 another type, `NaN` and an invalid date cannot be compared with the bound and fail.
 
 | Parameter | Type | Default |
-|-----------|------|---------|
+| --- | --- | --- |
 | `maxValue` | `T` | required |
 | `options` | `ValidationErrorOptions` | code `vue-forms.max_value`, detail `'Value must be less than or equal to {maxValue}'` |
 
@@ -314,7 +314,7 @@ new Validators.ValueInRange(0, 100, { code: 'app.percent_range', detail: 'Must b
 ```
 
 | Parameter | Type | Default |
-|-----------|------|---------|
+| --- | --- | --- |
 | `minValue` | `T` | required |
 | `maxValue` | `T` | required |
 | `options` | `ValidationErrorOptions` | code `vue-forms.value_in_range`, detail `'Value must be between {minValue} and {maxValue}'` |
@@ -328,7 +328,7 @@ the `size` of a `Map` or a `Set`, the number of own keys of a plain object, and 
 other value.
 
 | Parameter | Type | Default |
-|-----------|------|---------|
+| --- | --- | --- |
 | `minLength` | `number` | required |
 | `options` | `ValidationErrorOptions` | code `vue-forms.min_length`, detail `'Length must be larger or equal to {minLength}'` |
 
@@ -340,7 +340,7 @@ Fails when the length of a non-empty value exceeds `maxLength`. The length is me
 [`MinLength`](#new-validators-minlength-minlength-options).
 
 | Parameter | Type | Default |
-|-----------|------|---------|
+| --- | --- | --- |
 | `maxLength` | `number` | required |
 | `options` | `ValidationErrorOptions` | code `vue-forms.max_length`, detail `'Length must be less than or equal to {maxLength}'` |
 
@@ -356,7 +356,7 @@ new Validators.LengthInRange(10, 200, { code: 'app.bio_length', detail: 'Must be
 ```
 
 | Parameter | Type | Default |
-|-----------|------|---------|
+| --- | --- | --- |
 | `minLength` | `number` | required |
 | `maxLength` | `number` | required |
 | `options` | `ValidationErrorOptions` | code `vue-forms.length_in_range`, detail `'Length must be between {minLength} and {maxLength}'` |
@@ -379,7 +379,7 @@ new Validators.InAllowedValues(() => rolesFor(department.value))
 ```
 
 | Parameter | Type | Default |
-|-----------|------|---------|
+| --- | --- | --- |
 | `allowedValues` | `AllowedValues<T>` (`T[] \| Ref<T[]> \| (() => T[])`) | required |
 | `options` | `ValidationErrorOptions` | code `vue-forms.in_allowed_values`, detail `'Must be one of [{allowedAsText}]'` |
 
@@ -410,7 +410,7 @@ new Validators.CompareTo(
 ```
 
 | Parameter | Type | Description |
-|-----------|------|-------------|
+| --- | --- | --- |
 | `otherField` | `CompareToTarget` | The field to compare against: a field, the name its container holds it under, or a callback receiving the field being validated |
 | `isValidComparison` | `(myValue: T, otherValue: T) => boolean` | Return `true` when valid |
 | `options` | `ValidationErrorOptions` | code `vue-forms.compare_to`, detail `'Value does not match the comparison with {otherValue}'` |
@@ -478,7 +478,7 @@ library.
 the library uses, with their params and the English detail:
 
 | Code | Raised by | Params | English detail |
-|------|-----------|--------|----------------|
+| --- | --- | --- | --- |
 | `vue-forms.required` | `Required` | `newValue`, `oldValue` | `Please enter a value` |
 | `vue-forms.pattern` | `Pattern` | `newValue`, `oldValue`, `pattern` | `Value must match pattern "{pattern}"` |
 | `vue-forms.min_value` | `MinValue` | `newValue`, `oldValue`, `minValue` | `Value must be larger or equal to {minValue}` |
@@ -601,7 +601,7 @@ interface ErrorDescription {
 ```
 
 | Member | Description |
-|--------|-------------|
+| --- | --- |
 | `code` | Machine-readable identifier of what failed, a full code `<namespace>.<code>` (see [Error codes](#error-codes)); stored as given |
 | `detail` | The failure in English, plain text. The constructor stores it as given; the built-in validators substitute the params before they construct the error |
 | `origin` | Where the error comes from; see below |
@@ -677,7 +677,7 @@ things about the errors of its origin:
 - `removeOn`: when the element removes such an error by itself.
 
 | `removeOn` | The element removes the error |
-|---|---|
+| --- | --- |
 | `'change'` | when the element's value changes; see below for what changes a container's value |
 | `'edit'` | when `touched = true` is written on the element or on an element below it, and the element's value differs from the value it held when the error was written |
 | `'submit'` | when a [`SubmitAction`](/api/action#submitaction-target-handler-options) whose target is the element or a container above it sends the target's value |

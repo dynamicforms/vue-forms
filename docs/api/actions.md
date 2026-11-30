@@ -118,7 +118,7 @@ if (answer instanceof AbortEventHandlingException) {
 ```
 
 | what happened | the trigger returns |
-|---|---|
+| --- | --- |
 | a handler threw `AbortEventHandlingException` | that exception, or a promise resolving to it where the chain ran through an asynchronous handler |
 | a handler returned `null`, or none is registered | `null` |
 
@@ -207,7 +207,7 @@ watch(() => form.fields.country.value, (country) => {
 Both set the visibility. The differences:
 
 | | Action | `watch()` |
-|---|---|---|
+| --- | --- | --- |
 | Runs | inside the transaction of the change, at its commit | after the transaction, in Vue's scheduler (`flush: 'pre'` by default) |
 | A throw | rolls the transaction back | is reported to `app.config.errorHandler`; the change stays |
 | Refuses or changes a write | yes, with `*ChangingAction` | no |
@@ -243,7 +243,7 @@ new ValueChangedAction((field, supr, newValue, oldValue) => {
 ```
 
 | Callback param | Type | Description |
-|----------------|------|-------------|
+| --- | --- | --- |
 | `field` | `FieldBase` | The field that changed |
 | `supr` | function | Next handler in the chain |
 | `newValue` | `T` | The new value |
@@ -617,7 +617,7 @@ takes a record, so on a statement serving a `List` they return the item template
 Enum of supported operators:
 
 | Group | Values |
-|-------|--------|
+| --- | --- |
 | Logic | `NOT`, `OR`, `AND`, `XOR`, `NAND`, `NOR` |
 | Comparison | `EQUALS`, `NOT_EQUALS`, `LT`, `LE`, `GE`, `GT` |
 | Membership | `IN`, `NOT_IN`: evaluate `operand2.includes(operand1)` (array or string) and coerce its result to a boolean. `NOT_IN` is the negation of `IN`, so an `operand2` without a callable `includes` gives `IN` `false` and `NOT_IN` `true` |
@@ -684,7 +684,7 @@ targetField.registerAction(new ConditionalStatementAction(
 ```
 
 | Callback param | Type | Description |
-|----------------|------|-------------|
+| --- | --- | --- |
 | `field` | `FieldBase` | The field this action is registered on |
 | `currentResult` | `boolean` | Current evaluation of the statement |
 | `previousResult` | `boolean \| undefined` | Previous result (`undefined` on first run) |
@@ -721,7 +721,7 @@ anything else with `Error('Invalid action type')`, so a plain object with a matc
 Public members of `FieldActionBase`:
 
 | Member | Description |
-|--------|-------------|
+| --- | --- |
 | `constructor(executorFn)` | `executorFn(field, supr, ...params)` is the handler; `execute()` calls it. The class is abstract: a subclass passes the handler to `super()` |
 | `classIdentifier` | Instance getter: the static `classIdentifier` of the action's class |
 | `execute(field, supr, ...params)` | Calls the handler with the element, the next handler in the chain and the trigger's parameters, and returns what it returns. `ActionsMap` calls it; a subclass overrides it to run code around the handler |
@@ -729,7 +729,7 @@ Public members of `FieldActionBase`:
 Optional overrides:
 
 | Member | Description |
-|--------|-------------|
+| --- | --- |
 | `boundToBinding(binding)` | Called once for every element this action applies to: the element it is registered on, and every binding of that element when the binding receives the action. Use it to record the elements the action applies to |
 | `get eager()` | Return `true` to have the action run over what the element sends (its [`contribution`](/api/field-base#prop-contribution)) at every point the eager pass runs: registration, construction, `bind()`, `validate(true)`, a write to a leaf's `value` that changes what it sends (inside the write, before any `ValueChangedAction` fires), a change of access, and a container recomputing what it sends, which re-runs a group's eager action when a member changes. [The full list is under `AbortEventHandlingException`](#aborteventhandlingexception). Defaults to `false`, and it is read per instance: the eager pass does not run a non-eager action registered under the same `classIdentifier` as an eager one |
 | `resetBinding(binding)` | Called when `binding` is reset to a new binding of its declaration: a member of a bound group on `rebind()`, or a `List` row reused for another record. Override it to drop what the action keeps about the element's state before the reset; the element's eager actions other than the validators run again once the reset holds every new value, before the baseline is recorded. The conditional actions override it to forget the result they last applied |

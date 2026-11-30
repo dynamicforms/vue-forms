@@ -119,7 +119,8 @@ demo's `errorText` function converts it into the text Vuetify's `error-messages`
 without revalidating.
 
 Persian is written right to left: the demo wraps itself in Vuetify's `v-locale-provider` with `rtl` set for it, and
-the Persian message for `vue-forms.in_allowed_values` isolates the list with U+2068 and U+2069, so its brackets stay in place.
+the Persian message for `vue-forms.in_allowed_values` isolates the list with U+2068 and U+2069, so its brackets stay in
+place.
 
 ## API Reference
 

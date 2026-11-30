@@ -12,7 +12,7 @@ Same fixtures and commands as `BASELINE.md`. Three columns, and they are not the
 ### Wall clock
 
 | id | scenario | variant | 0.6.1 | 0.7.0 | 0.8.0 | 0.7.0 → 0.8.0 |
-|---|---|---|---:|---:|---:|---:|
+| --- | --- | --- | ---: | ---: | ---: | ---: |
 | S1a | `new List(tpl, { value: rows })`, 1000 rows | plain | 509.5 ms | 183.9 ms | 192.8 ms | 1.05× slower |
 | S1a | | conditional | 521.8 ms | 179.9 ms | 199.9 ms | 1.11× slower |
 | S1b | 1000 × `push()` | plain | 13 132.3 ms | 183.3 ms | 186.4 ms | 1.02× slower |
@@ -43,7 +43,7 @@ The two scenarios that move are the two that modify many elements at once. The c
 re-running S4a with the copy-on-first-write record disabled:
 
 | | S4a plain | S4a conditional |
-|---|---:|---:|
+| --- | ---: | ---: |
 | 0.7.0 | 18.76 ms | 18.98 ms |
 | 0.8.0 without the record | 24.13 ms | 22.30 ms |
 | 0.8.0 | 24.33 ms | 24.00 ms |
@@ -59,7 +59,7 @@ action map: `clearValidators()` registers its own undo for it.
 Measured in the same session as the wall clock above:
 
 | | 0.7.0 | 0.8.0 |
-|---|---:|---:|
+| --- | ---: | ---: |
 | retained bytes per field, plain | 1489.8 | 1463.4 |
 | retained bytes per field, conditional | 1525.5 | 1499.0 |
 | retained KiB per 1000-row list, plain | 11 638.8 | 11 432.7 |
@@ -93,7 +93,7 @@ exercise.
 ### Wall clock
 
 | id | scenario | variant | 0.8.0 | 0.9.0 |
-|---|---|---|---:|---:|
+| --- | --- | --- | ---: | ---: |
 | S1a | `new List(tpl, { value: rows })`, 1000 rows | plain | 192.8 ms | 188.3 ms |
 | S1a | | conditional | 199.9 ms | 196.2 ms |
 | S1b | 1000 × `push()` | plain | 186.4 ms | 186.9 ms |
@@ -118,7 +118,7 @@ directions here.
 ### Memory and structure
 
 | | 0.8.0 | 0.9.0 |
-|---|---:|---:|
+| --- | ---: | ---: |
 | retained bytes per field, plain | 1463.4 | 1463.3 |
 | retained bytes per field, conditional | 1499.0 | 1499.0 |
 | retained KiB per 1000-row list, plain | 11 432.7 | 11 432.2 |
@@ -147,7 +147,7 @@ reaches only once the row is assembled.
 ### Wall clock
 
 | id | scenario | variant | 0.9.0 | 0.10.0 |
-|---|---|---|---:|---:|
+| --- | --- | --- | ---: | ---: |
 | S1a | `new List(tpl, { value: rows })`, 1000 rows | plain | 188.3 ms | 196.1 ms |
 | S1a | | conditional | 196.2 ms | 223.4 ms |
 | S1b | 1000 × `push()` | plain | 186.9 ms | 195.5 ms |
@@ -176,7 +176,7 @@ applies the condition reaches nothing and is run again once the row is assembled
 second pass suppressed, in the same session:
 
 | | S1a conditional | S1b conditional |
-|---|---:|---:|
+| --- | ---: | ---: |
 | second pass suppressed | 216.6 ms | 209.6 ms |
 | 0.10.0 | 223.4 ms | 210.3 ms |
 
@@ -187,7 +187,7 @@ they are declared reads a counter and walks nothing.
 ### Memory and structure
 
 | | 0.9.0 | 0.10.0 |
-|---|---:|---:|
+| --- | ---: | ---: |
 | retained bytes per field, plain | 1463.3 | 1509.8 |
 | retained bytes per field, conditional | 1499.0 | 1564.1 |
 | retained KiB per 1000-row list, plain | 11 432.2 | 11 795.2 |
@@ -225,7 +225,7 @@ Two caveats decide how far the columns can be compared:
 ### Wall clock, milliseconds, lower is better
 
 | id | scenario | variant | 0.6.1 | 0.7.0 | 0.8.0 | 0.9.0 | 0.10.x |
-|---|---|---|---:|---:|---:|---:|---:|
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | S1a | `new List(tpl, { value: rows })`, 1000 rows | plain | 509.5 | 183.9 | 192.8 | 188.3 | 196.1 |
 | S1a | | conditional | 521.8 | 179.9 | 199.9 | 196.2 | 223.4 |
 | S1b | 1000 × `push()` | plain | 13 132.3 | 183.3 | 186.4 | 186.9 | 195.5 |
@@ -255,7 +255,7 @@ modifies.
 ### Memory and structure
 
 | | 0.6.1 | 0.7.0 | 0.8.0 | 0.9.0 | 0.10.x |
-|---|---:|---:|---:|---:|---:|
+| --- | ---: | ---: | ---: | ---: | ---: |
 | retained bytes per field, plain | 2642 | 1489.8 | 1463.4 | 1463.3 | 1509.8 |
 | retained bytes per field, conditional | 2678 | 1525.5 | 1499.0 | 1499.0 | 1564.1 |
 | retained KiB per 1000-row list, plain | 20 643 | 11 638.8 | 11 432.7 | 11 432.2 | 11 795.2 |
@@ -285,7 +285,7 @@ number of cycles. A form that releases what a cycle made retains about 0 bytes p
 on. Each cycle advances `Date.now()` by one second.
 
 | scenario | production, bytes per cycle | development, bytes per cycle |
-|---|---:|---:|
+| --- | ---: | ---: |
 | `declaration.bind(row)`, write one field, drop the binding | 1484 / 20 / -17 | 1483 / -111 / -2 |
 | the same, with a registration on the declaration every 100 cycles | 479 / 192 / -124 | 658 / 240 / 280 |
 | `push()` a row to a 100-row list, `remove(0)` | 1448 / -111 / -2 | 939 / 397 / -2 |
