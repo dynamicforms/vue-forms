@@ -11,11 +11,7 @@ export { TrackedDate, TrackedMap, TrackedSet } from './tracking/tracked-value';
  * `Date` as a `TrackedMap`, `TrackedSet` or `TrackedDate`, at every level. A write through `field.value` (a property,
  * an array method, `map.set()`, `date.setFullYear()`) runs as a change of the field: in a transaction, with
  * validation, `ValueChangedAction` and rollback. Every `originalValue`, a container's included, is stored as a deep
- * copy without tracking, so a write into the value does not move the baseline.
- *
- * A write goes into the object itself, so a row read from the value stays the row in the value after a reorder, and a
- * rollback restores the writes into the same objects. Copy on write would detach such a row after its first write; a
- * deep `watch` sees a write after it happened and misses writes through a reference that is not a proxy.
+ * copy without tracking.
  *
  * An `Action`'s value is stored as it is.
  */

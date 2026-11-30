@@ -143,13 +143,12 @@ export function defaultRule(origin: ErrorOrigin): ErrorPolicyRule {
  * login.registerAction(new ErrorPolicy({ server: { validEffect: false, removeOn: 'submit' } }));
  * ```
  *
- * It is an action, not a plugin: a plugin applies to every element of the module instance, and a rule applies per
- * form or subtree. Its registration is shared by the element's bindings, as every action's is. Registering or
- * unregistering it recomputes the validity of the elements below it; an error it now removes stays until the event
- * that removes it. The constructor throws a TypeError for a rule of `'validator'`, a `validEffect` that is not a
- * boolean, a `removeOn` that is not an `ErrorRemoval`, and `validEffect: true` with `removeOn: 'submit'`, since such
- * an error refuses the submit that would remove it. Registering it beside another `ErrorPolicy` that names one of
- * its origins throws a TypeError.
+ * Its registration is shared by the element's bindings, as every action's is. Registering or unregistering it
+ * recomputes the validity of the elements below it; an error it now removes stays until the event that removes
+ * it. The constructor throws a TypeError for a rule of `'validator'`, a `validEffect` that is not a boolean, a
+ * `removeOn` that is not an `ErrorRemoval`, and `validEffect: true` with `removeOn: 'submit'`, since such an error
+ * refuses the submit that would remove it. Registering it beside another `ErrorPolicy` that names one of its
+ * origins throws a TypeError.
  */
 export class ErrorPolicy extends FieldActionBase {
   readonly policies: ErrorPolicies;

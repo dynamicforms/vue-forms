@@ -81,8 +81,7 @@ jobs:
         # same on every Node version, so another run would only repeat the first.
         if: github.event_name == 'pull_request' && matrix.node-version == 'lts/*'
 
-  # The peer floor in package.json is the Vue version this job installs and type-checks dist/index.d.ts against; the
-  # test suite runs on Vue 3.5, so the declared range starts in that minor.
+  # Installs the Vue peer floor from package.json and type-checks dist/index.d.ts against it.
   vue-floor:
     name: Type-check declarations against the lowest declared Vue
     runs-on: ubuntu-latest

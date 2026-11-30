@@ -1,7 +1,6 @@
 /**
- * How a rendering layer shows a form element. What an element sends and whether it is validated are determined by
- * `access`, and visibility changes neither. An `Action` is executable, and a candidate of a container's `confirm()`
- * and `reject()`, only while its visibility is `'full'`.
+ * How a rendering layer shows a form element. What an element sends and whether it is validated follow `access`.
+ * An `Action` is executable, and a candidate of `confirm()` and `reject()`, only while its visibility is `'full'`.
  *
  * - `'full'`: rendered and shown
  * - `'invisible'`: rendered and keeps its space in the layout, but is not painted (`visibility: hidden`)

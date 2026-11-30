@@ -10,10 +10,8 @@
  * | `'disabled'`      | no            | nothing: the key or row is left out    |
  * | `'disabled-null'` | no            | `null`                                 |
  *
- * An element that sends nothing is not counted in its container's validity and is not validated, so an optional
- * section with required fields needs no conditional validators. `fullValue` contains every element whatever its
- * access. What is sent is decided here, not by `visibility`: an input rendered hidden stays mounted and can write
- * into a field.
+ * An element that sends nothing is neither validated nor counted in its container's validity. `fullValue` contains
+ * every element whatever its access.
  */
 export type Access = 'editable' | 'readonly' | 'disabled' | 'disabled-null';
 

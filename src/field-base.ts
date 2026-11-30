@@ -90,8 +90,7 @@ const registrationParams: ReadonlySet<string> = new Set(['validators', 'actions'
 /**
  * Whether `key` names an accessor (a getter, a setter or both) declared on `element`'s prototype chain below
  * `Object.prototype`. A construction parameter with such a key is assigned to the element; any other key is an
- * extended property. A fixed list of base parameter names would have to be extended by every subclass, and a
- * subclass member named like an extended property would be shadowed without an error.
+ * extended property.
  */
 function accessorOf(element: object, key: string): boolean {
   for (let proto = Object.getPrototypeOf(element); proto && proto !== Object.prototype;) {
@@ -170,9 +169,8 @@ export abstract class FieldBase<T = any, X extends object = Extras> {
    * `#raw` is the same object without the proxy, used for bookkeeping that nothing renders from.
    *
    * Both are private class fields, so reflection over the element does not reach the state or the parent link in
-   * it: a walker that reached the link would recurse from a child into its parent (`JSON.stringify`, `isEqual`).
-   * A non-enumerable own property instead puts every element into dictionary mode, and an enumerable symbol key is
-   * compared by lodash. A subclass reads its own slot type through the accessors below.
+   * it, and `JSON.stringify` or a lodash walk does not recurse from a child into its parent. A subclass reads its own
+   * slot type through the accessors below.
    */
   readonly #state: ElementSlots<T>;
 
@@ -208,8 +206,7 @@ export abstract class FieldBase<T = any, X extends object = Extras> {
    * `data` of `undefined` means no data: the new element holds what this one holds. An explicit `null` is data and
    * clears the value. In `overrides`, `originalValue` is applied when the key is present, `access` and `visibility`
    * default to this element's, and the extended properties given are written over the copied ones. The new element
-   * is detached (no `parent`, no `fieldName`), so a container can take it. The data is an argument of its own: in a
-   * parameter object, `value` would read as an override, not as the record.
+   * is detached (no `parent`, no `fieldName`), so a container can take it.
    */
   abstract bind(data?: T, overrides?: IBindParams<T, X>): FieldBase<T, X>;
 
@@ -218,11 +215,9 @@ export abstract class FieldBase<T = any, X extends object = Extras> {
    * and its position in its container are unchanged, and the element ends in the state `bind(data)` produces: the
    * values are written, the change history starts over and the validators run.
    *
-   * The data is measured against `declaration`, so a key the record leaves out takes the declaration's value. The
-   * element keeps its own `access`, `visibility` and extended properties; bindings below it take those of their
-   * declaration. A recycled record is not an edit, so the element announces no value change; its members announce
-   * theirs, since handlers derive state from them, and a validity change is announced, since a container's `valid` is
-   * composed from its children's announced verdicts.
+   * A key missing from `data` takes the declaration's value. The element keeps its `access`, `visibility` and
+   * extended properties; bindings below it take their declaration's. Members announce their changes, the element
+   * announces a validity change but no value change.
    */
   rebind(data: T): this {
     transactional((tx) => {
@@ -625,10 +620,7 @@ export abstract class FieldBase<T = any, X extends object = Extras> {
    * bound from for a binding, transitively, so a binding of a binding has the same declaration. Every row a `List`
    * builds from its item template is a binding of it, so a row's member and the corresponding item template member
    * have the same `declaration`, and an action registered on the item template can distinguish the two.
-   *
-   * A rule belongs to the declaration: `registerAction()` on any binding registers on the map the declaration and all
-   * its bindings share (see `boundActions`), so a rule registered on one row applies to every row. A rule for a single
-   * row reads the row it runs for (see resolve.ts).
+   * `registerAction()` on a binding registers on its declaration (see `boundActions`).
    */
   get declaration(): FieldBase {
     return this.#raw.declaration ?? this;
@@ -664,8 +656,7 @@ export abstract class FieldBase<T = any, X extends object = Extras> {
    * belongs to was not assembled yet: a `List` row is built member by member and its members are bound before the
    * row holds them, so a validator comparing two of them runs before the row exists. The container that completes
    * the record runs the pass again; a pass that still finds nothing marks the element again, and the next container
-   * above runs it. A pass that finds nothing is no verdict, and the value setter drops an assignment of the value the
-   * field already holds, so without the second pass a row equal to its template would not be validated again.
+   * above runs it.
    */
   markRecordIncomplete(): void {
     if (this._recordPending) return;
@@ -843,10 +834,6 @@ export abstract class FieldBase<T = any, X extends object = Extras> {
    * can be taken by another container. A container cannot take itself or a container above it, which also throws a
    * TypeError: the parent links would form a cycle, and a walk up them would not end. The child's state is private
    * to FieldBase, so a container writes the two slots through this method.
-   *
-   * `parent`, `fieldName`, inherited access, the invalid count, serialisation and the commit order are defined over
-   * the one path from the root, and dependent packages read `parent` as one container. A record shown in several
-   * places is an element in each, kept equal by writing one into the other in the same transaction.
    */
   protected takeChild(child: FieldBase, fieldName?: string): void {
     transactional((tx) => {
@@ -1428,10 +1415,7 @@ export abstract class FieldBase<T = any, X extends object = Extras> {
     return this.value;
   }
 
-  /**
-   * Compares `value`, what the element sends, with `originalValue`. A baseline of `fullValue` would count an edit of a
-   * field that is not sent as a change, and miss a change of `access` alone.
-   */
+  /** Compares `value`, not `fullValue`: an edit of an element that is not sent does not count. */
   get isChanged(): boolean {
     return !isEqual(this.value, this.originalValue);
   }
@@ -1538,8 +1522,7 @@ export abstract class FieldBase<T = any, X extends object = Extras> {
   /**
    * Registers `action` on the declaration, binds it to the existing bindings and registers an undo for a rollback.
    * The registration is not in the state slots the snapshot covers, so it registers its own undo, before any call
-   * that can throw: a registration that fails part way is undone with the transaction. The map stays out of the
-   * snapshot, so an element a transaction modifies does not pay for capturing it.
+   * that can throw: a registration that fails part way is undone with the transaction.
    */
   private register(tx: Transaction, action: FieldActionBase, before?: FieldActionBase): void {
     const actions = this.actions;

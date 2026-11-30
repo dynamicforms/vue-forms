@@ -92,19 +92,18 @@ supports without a flag from 22.12; on 22.0–22.11 it needs `--experimental-req
 
 ## What the library leaves to the application
 
-An element holds state and the rules over it. Values computed from that state, values loaded for it and the server's
-copy of it are held beside the form:
+- **Derived values**: a Vue `computed` beside the elements. An element has no `computed` option.
+- **A value loaded for another value**: a `watch` that writes the result into a field, so it is validated and
+  announced ([A value loaded for another value](/guide/cookbook#a-value-loaded-for-another-value)). There is no
+  asynchronous derived value.
+- **Server state**: a query library fetches and caches it; the form is built from the first result and rebinds to later
+  ones ([Data from a server cache](/guide/cookbook#data-from-a-server-cache)).
+- **State read and replaced as a whole**: one `Field` or a `shallowRef`
+  ([Memory per element](/guide/bindings#memory-per-element)).
 
-- **Derived values** are Vue `computed` values and plain functions beside the elements; a factory that builds the
-  state returns them with it. Vue's `computed` already tracks reads through an element, so an element has no
-  `computed` option of its own. A subscription to every change in a subtree is a `ValueChangedAction` on the
-  container.
-- **A value loaded for another value** is a `watch` that writes the result into a field, so it is validated, announced
-  and part of `isChanged`; there is no derived value that is a promise
-  ([A value loaded for another value](/guide/cookbook#a-value-loaded-for-another-value)).
-- **Server state** belongs to a query library, which fetches, caches, invalidates and refetches. The form is built from
-  its first result with `Group.createFromFormData()` and rebinds to each later one while it holds no edits
-  ([Data from a server cache](/guide/cookbook#data-from-a-server-cache)).
-- **The cost of an element** is several times that of a plain reactive value
-  ([Memory per element](/guide/bindings#memory-per-element)); state read and replaced as a whole is held in one `Field`
-  or outside the library.
+## Not provided
+
+- **Switching off transaction snapshots**: a transaction without snapshots cannot roll back a half-applied operation.
+- **Copy on write in the tracking plugin**: a row read from a field's value would leave the value at its first write.
+- **A path argument to `Group.field()`**: a member name may contain `.`;
+  [`elementAt()`](/api/container#elementat-root-path-fieldbase-undefined) takes a path.

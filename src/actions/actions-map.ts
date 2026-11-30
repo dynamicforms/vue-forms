@@ -11,9 +11,8 @@ import FieldActionBase, { Outermost } from './field-action-base';
  * outermost handler and calls the earlier ones through its `supr` argument. A handler that does not call `supr`
  * ends the run, and one that calls it may transform the result.
  *
- * Lookups walk the array; there is no keyed index. A registration can be removed and rolled back on its own, and
- * eagerness is per action, not per identifier; a composed closure chain allows neither. `supr` recurses on the call
- * stack, so about 1300 handlers under one identifier on one element raise a `RangeError`.
+ * Lookups walk the array; there is no keyed index. `supr` recurses on the call stack, so about 1300 handlers under
+ * one identifier on one element raise a `RangeError`.
  */
 export default class ActionsMap {
   /**

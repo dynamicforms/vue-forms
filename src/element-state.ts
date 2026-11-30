@@ -187,12 +187,8 @@ export function listSlots<R extends FieldBase = Group>(): ListSlots<R> {
   return { ...containerSlots<ListValue<R>>(), rows: null, rowsVersion: 0, cachedItems: null, cachedItemsVersion: -1 };
 }
 
-/*
- * A method one class of the library calls on another where `protected` does not reach is keyed by a symbol the
- * package does not export, so an application cannot call it. `[BeginValidating]()`, for one, returns the function
- * that ends that run once: a public end method could be called more often than runs were started and resolve
- * `settled()` while a run is in flight.
- */
+// Methods one class calls on another where `protected` does not reach are keyed by these symbols. The package does
+// not export them, so an application cannot call them.
 
 /** What `Container.sent()` returns for a child that sends nothing to the composed value. */
 export const Omitted = Symbol('Container.omitted');

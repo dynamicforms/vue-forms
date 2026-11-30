@@ -178,8 +178,7 @@ export class Action<
    * unhandled. An `AbortEventHandlingException` does not reject: the promise resolves with it, for a synchronous
    * and an asynchronous chain alike.
    *
-   * Nothing is caught here: a swallowed submit failure is worse than an unhandled rejection, and Vue attaches its own
-   * catch to a promise an event handler returns, so `@click="save.execute()"` reaches `app.config.errorHandler`.
+   * Nothing is caught: Vue routes the rejection of `@click="action.execute()"` to `app.config.errorHandler`.
    */
   async execute(params?: any): Promise<any> {
     const runs = this.busyRuns;
