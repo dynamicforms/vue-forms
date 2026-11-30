@@ -25,7 +25,7 @@ that renders pages, for every request. A plugin installed twice runs twice.
 Every member is optional.
 
 | Member | Called |
-|---|---|
+| --- | --- |
 | `setup(context)` | once, by `installPlugin()`, with the [`PluginContext`](#plugincontext) |
 | `onSetValue(value, element)` | on every write of the value a `Field` or an `Action` holds: the construction, the `value` setter and `rebind()` |
 | `onSetOriginalValue(value, element)` | on every write of `originalValue` of any element, a container's included |
@@ -93,7 +93,7 @@ address.value.city = 'Bled';   // a transaction, validation, ValueChangedAction,
 A `Field` stores a copy of the value it is assigned, at every level of the value:
 
 | In the assigned value | Stored as | A change of the field |
-|---|---|---|
+| --- | --- | --- |
 | a plain object | a proxy over a copy | a property write, `delete` |
 | an array | a proxy over a copy | an index write, `length`, every mutating method (`push`, `splice`, `sort`, …): one change per call, none when the call leaves the items as they were |
 | `Map` | a `TrackedMap` copy | `set`, `delete`, `clear` |

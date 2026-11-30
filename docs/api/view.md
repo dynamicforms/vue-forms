@@ -23,7 +23,7 @@ cart.$.value;                                    // what the group sends
 ## The rule
 
 | Key | What it reaches |
-|---|---|
+| --- | --- |
 | a member name of a group, an index of a list | the member or the row: a field as its **value**, a container as its **view** |
 | `$` | the element itself |
 
@@ -44,7 +44,7 @@ operations, so every row keeps its element, its errors and its `touched`, and `L
 `ListItemRemovedAction` fire for each row that enters or leaves:
 
 | Array method | Carried out as |
-|---|---|
+| --- | --- |
 | `push(...)` | `list.push()` for each item |
 | writing an index past the end | `list.insert()` at that index; each row in the gap is built from the item template, or is an empty element of the written item's type where the list has no item template |
 | `pop()`, `shift()`, setting `length` lower | `list.remove()` of the rows that go |

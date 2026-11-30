@@ -9,7 +9,7 @@ declaration serves many elements, for authors of actions and validators.
 A form is a tree of **elements**. There are four classes, and they share one base, `FieldBase`:
 
 | Class | What it holds |
-|-------|---------------|
+| --- | --- |
 | `Field<T>` | one value |
 | `Action<T>` | one value of the shape `{ label?, icon?, defaultConfirm?, defaultReject? }`, plus `execute()`, `busy` and `executable`; it sends nothing to its container |
 | `Group<T>` | a named map of member elements; its value is an object |
@@ -130,7 +130,7 @@ a row, such as `CompareTo`, finds it in that row, as described in
 [Records](/guide/bindings#records-how-a-shared-rule-finds-the-right-element).
 
 | Operation | What it does with rows |
-|---|---|
+| --- | --- |
 | `new List(tpl, { value: [...] })` | one binding per item, each over that item's data |
 | `push(item)` / `insert(item, index)` | one binding, inserted into the list at that position |
 | `insert(item, index)` past the end | bindings of the item template, holding the item template's own values, fill the gap |
@@ -192,7 +192,7 @@ transaction(() => {
 ```
 
 | What | When it runs |
-|---|---|
+| --- | --- |
 | validators | while the transaction is open, at the write that triggers them |
 | `VisibilityChangingAction`, `AccessChangingAction`, `EnabledChangingAction` | at the write: a *Changing* action may alter or refuse the value, so it cannot be deferred |
 | `AccessChangedAction`, `EnabledChangedAction`, `VisibilityChangedAction` | at commit, before the value announcements, with the net change |
@@ -363,7 +363,7 @@ the package's `isEqual` compares by value.
 ## Where to read next
 
 | Question | Page |
-|---|---|
+| --- | --- |
 | every member every element has | [FieldBase](/api/field-base) |
 | what `Field` implements, writing a value | [Field](/api/field) |
 | members, serialisation, `fields` | [Group](/api/group) |

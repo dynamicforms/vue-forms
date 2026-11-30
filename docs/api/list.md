@@ -286,7 +286,7 @@ A `List` is designed to hold thousands of rows. The cost of an operation depends
 length of the list:
 
 | operation | cost |
-|---|---|
+| --- | --- |
 | reading `length`, or `items` again with the set of rows unchanged | constant |
 | reading `value` or `valid` again with nothing changed in between | constant (both are cached) |
 | writing one field of one row | that row, plus the depth of the nesting it sits in |
@@ -405,7 +405,7 @@ be pushed into another list or back into this one. It keeps its state: a row edi
 ::: details Inherited from Container
 
 | Member | Description |
-|--------|-------------|
+| --- | --- |
 | [`busy`](/api/container#prop-busy) | `true` while an `Action.execute()` in any child has not settled |
 | [`confirm(params?)`](/api/container#confirm-params-promise-any-undefined) | Executes the action that confirms the container: its `SubmitAction`, or the only shown `defaultConfirm` action |
 | [`notifyValueChanged()`](/api/container#notifyvaluechanged-void) | Records that a child changed its value, for the open transaction to announce |
@@ -419,7 +419,7 @@ be pushed into another list or back into this one. It keeps its state: a row edi
 ::: details Inherited from FieldBase
 
 | Member | Description |
-|--------|-------------|
+| --- | --- |
 | [`access`](/api/field-base#prop-access) | Whether the element accepts input, what it sends to its container, and whether it is validated |
 | [`bindingsOf(declaration)`](/api/field-base#bindingsof-declaration-fieldbase) | Returns every element in the subtree whose `declaration` is the one given |
 | [`clearValidators()`](/api/field-base#clearvalidators-void) | Removes the element's validators and empties `errors` |

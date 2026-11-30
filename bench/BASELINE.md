@@ -7,8 +7,8 @@ Machine: AMD Ryzen 5 5600GT, 12 threads, 31 GiB RAM, Linux 6.1.0-43-amd64, node 
 ## Commands
 
 ```sh
-npx vitest bench --run                     # ops/s table, optionally with --outputJson=<path>
-node bench/build-harness.mjs       # retained heap, proxies per row, validator runs
+npx vitest bench --run              # ops/s table; with --reporter=json --outputFile=<path>, a JSON file instead
+node bench/build-harness.mjs        # retained heap, proxies per row, validator runs
 ```
 
 The second command bundles `memory-harness.mjs` and starts it as `node --expose-gc
@@ -24,7 +24,7 @@ row 500, and the write goes to `f3`, which carries no action of its own.
 ## Scenarios
 
 | id | scenario | variant | ops/s | mean ms | median ms | p99 ms | rme | samples |
-|---|---|---|---:|---:|---:|---:|---:|---:|
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | S1a | `new List(tpl, { value: rows })`, 1000 rows | plain | 1.96 | 509.5 | 492.8 | 663.8 | ±8.1 % | 10 |
 | S1a | | conditional | 1.92 | 521.8 | 488.9 | 819.3 | ±14.4 % | 10 |
 | S1b | 1000 × `push()` | plain | 0.076 | 13132.3 | 12698.8 | 14028.0 | ±14.7 % | 3 |
@@ -63,7 +63,7 @@ validity read traverses the list, so the two forms measure the same work.
 ## Memory and structure
 
 | metric | plain | conditional |
-|---|---:|---:|
+| --- | ---: | ---: |
 | retained bytes per field | 2642 | 2678 |
 | retained per 1000-row list | 20 643 KiB | 20 922 KiB |
 | vue proxies per row | 9 | 9 |

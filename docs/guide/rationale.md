@@ -72,7 +72,7 @@ would implement it separately, outside the reach of the form's rules. None of th
 value a rendering layer reads.
 
 | Member | What it holds | Why it is in the library |
-|---|---|---|
+| --- | --- | --- |
 | [`visibility`](/api/field-base#visibility) | how an element is drawn: `'full'`, `'invisible'`, `'hidden'`, `'suppress'` | showing and hiding a field is the most common rule in a form, and [`ConditionalVisibilityAction`](/api/actions#conditionalvisibilityaction-statement-whentrue-whenfalse) declares it in the form instead of in a template. It is presentation only and does not affect what is sent or validated |
 | [`enabled`, `effectiveEnabled`](/api/field-base#prop-enabled) | whether an element accepts input, on its own and including the containers above it | derived from [`access`](/api/field-base#access), which determines what is sent; input acceptance follows from it as it does for an HTML `<input readonly>` or `<input disabled>`, so the two are always consistent |
 | [`touched`](/api/field-base#prop-touched) | whether the user has interacted with an element | the condition under which a form shows its errors; the rendering layer sets it to `true`, and the library resets it to `false` only when an element is reset to a new record (`rebind()`, or a `List` row reused by an assignment) |

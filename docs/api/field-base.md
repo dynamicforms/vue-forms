@@ -1100,7 +1100,7 @@ What an element accepts and what it sends. The four values follow HTML: an `<inp
 its value and an `<input disabled>` is left out:
 
 | `access` | Accepts input | Sends to its container's `value` | Validated |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `'editable'` | yes | its value | over its value |
 | `'readonly'` | no | its value | over its value |
 | `'disabled'` | no | nothing: the key, or the row, is left out | no |
@@ -1121,7 +1121,7 @@ How a rendering layer shows an element. It is presentation only: what the elemen
 validated depend on its `access`.
 
 | `visibility` | Rendered |
-|---|---|
+| --- | --- |
 | `'full'` | shown |
 | `'invisible'` | rendered and keeps its space, but is not painted (`visibility: hidden`) |
 | `'hidden'` | rendered but not displayed, taking no space (`display: none`) |

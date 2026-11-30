@@ -156,7 +156,7 @@ that is a row of a `List` gets the `List` as its `parent`. Two groups compare by
 ## Types
 
 | Type | Definition | Purpose |
-|------|-----------|---------|
+| --- | --- | --- |
 | `GenericFieldsInterface` | `Record<string, FieldBase>` | The constraint on `Group`'s and `List`'s type argument. Extend it to declare a form's shape: `interface UserForm extends GenericFieldsInterface { name: Field<string> }` |
 | `FieldsToValues<T>` | `{ [K in DataKeys<T>]: T[K]['value'] \| null }` | Maps a fields interface to the value object it sends. `DataKeys<T>` (not exported) is the keys of `T` whose member is not an `Action`, so an action member has no key. A nested `Group` sends its own value object, a nested `List` its row array; every member may be `null`, because a `'disabled-null'` member is sent as `null` |
 | `GroupValue<T>` | `Partial<FieldsToValues<T>>` | The type of `group.value`. The group's value is never `null`. Every key is optional: a `'disabled'` member is left out of the object the group builds, so each one is possibly `undefined` |
@@ -296,8 +296,8 @@ of the declared member, as in [`rebind()`](/api/field-base#rebind-data-this). On
 element below it records what it holds as its `originalValue`, so `isChanged` is `false` on the group and on every
 member, row and row member. `overrides` is an [`IBindParams<GroupValueInput<T>, X>`](/api/field-base#ibindparams-t-x);
 its `access` and `visibility` apply to the group itself, and each member keeps its own. Its `originalValue` is the
-baseline of the group and of each member it contains, as `params.originalValue` next to `value`. `bind(null)` returns a group
-with every member cleared.
+baseline of the group and of each member it contains, as `params.originalValue` next to `value`. `bind(null)` returns a
+group with every member cleared.
 
 A subclass whose constructor does not take `(fields, params)` would ignore the bound members and produce a group with
 the declaration's data instead of the record's; `bind()` throws a `TypeError` in that case. Such a subclass must
@@ -349,7 +349,7 @@ of `isChanged` is not changed. When the transaction it ran in is rolled back, th
 ::: details Inherited from Container
 
 | Member | Description |
-|--------|-------------|
+| --- | --- |
 | [`busy`](/api/container#prop-busy) | `true` while an `Action.execute()` in any child has not settled |
 | [`confirm(params?)`](/api/container#confirm-params-promise-any-undefined) | Executes the action that confirms the container: its `SubmitAction`, or the only shown `defaultConfirm` action |
 | [`notifyValueChanged()`](/api/container#notifyvaluechanged-void) | Records that a child changed its value, for the open transaction to announce |
@@ -363,7 +363,7 @@ of `isChanged` is not changed. When the transaction it ran in is rolled back, th
 ::: details Inherited from FieldBase
 
 | Member | Description |
-|--------|-------------|
+| --- | --- |
 | [`access`](/api/field-base#prop-access) | Whether the element accepts input, what it sends to its container, and whether it is validated |
 | [`bindingsOf(declaration)`](/api/field-base#bindingsof-declaration-fieldbase) | Returns every element in the subtree whose `declaration` is the one given |
 | [`clearValidators()`](/api/field-base#clearvalidators-void) | Removes the element's validators and empties `errors` |

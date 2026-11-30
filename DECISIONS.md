@@ -379,7 +379,7 @@ declaration.
 `access` is `'editable'`, `'readonly'`, `'disabled'` or `'disabled-null'`:
 
 | `access` | accepts input | contributes to the container's `value` |
-|---|---|---|
+| --- | --- | --- |
 | `'editable'` | yes | its value |
 | `'readonly'` | no | its value |
 | `'disabled'` | no | nothing |

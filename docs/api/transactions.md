@@ -48,7 +48,7 @@ transaction has closed it throws a `TypeError`.
 ## What is announced, and when
 
 | what | when |
-|---|---|
+| --- | --- |
 | validators | while the transaction is open, at the write that triggers them |
 | `ValueChangedAction` | at commit, over what the element ends the transaction holding |
 | `ValidChangedAction` | at commit, over the validity the element ends the transaction with |

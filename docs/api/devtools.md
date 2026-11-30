@@ -9,7 +9,7 @@ element (one that no container holds) is listed from the moment it is constructe
 The tree has two sections:
 
 | Section | Contents |
-|---|---|
+| --- | --- |
 | Global state | elements constructed outside a component, grouped by the file of the code that constructed them |
 | Component state | elements constructed in a component's `setup()`, grouped by the path of components from the app's root |
 
@@ -20,7 +20,7 @@ not. The tree's search filters by name and by location.
 Selecting a node shows its state:
 
 | Section | Members |
-|---|---|
+| --- | --- |
 | element | `value`, `originalValue`, `isChanged`, `access`, `effectiveAccess`, `visibility`, `touched` |
 | validity | `valid`, `validating`, `busy`, `errors` (code, detail, origin and params of each) |
 | extra | the [extended properties](/api/field-base#extended-properties) |
@@ -36,7 +36,7 @@ There is no timeline.
 In the vue-forms inspector these members are editable:
 
 | Member | Where |
-|---|---|
+| --- | --- |
 | `value` | a `Field` or an `Action`, including a member of an object or an array it holds. A `Group` or a `List` is edited through its members |
 | `access`, `visibility`, `touched` | every element |
 | extended properties | every element, through `setExtendedValues()` |
@@ -45,7 +45,7 @@ The devtools edit a value as text and offer no list of choices. The rows `access
 show the values with the letter that stands for each in parentheses:
 
 | Member | Options |
-|---|---|
+| --- | --- |
 | `access` | `(e)ditable`, `(r)eadonly`, `(d)isabled`, `disabled-(n)ull` |
 | `visibility` | `(f)ull`, `(i)nvisible`, `(h)idden`, `(s)uppress` |
 
@@ -80,7 +80,7 @@ Capturing the stack is the largest cost of the devtools, in construction time an
 kept only while the element is a root. What each element records in development:
 
 | element | recorded |
-|---|---|
+| --- | --- |
 | an element built directly, `location` true | the stack and the component |
 | an element built directly, `location` false | the component |
 | a binding: an element `bind()` builds, such as a row of a `List` and the members of the row | nothing |
@@ -102,7 +102,7 @@ import { configureDevtools, describeState, hideState } from '@dynamicforms/vue-f
 Names `element` for the devtools and lists it in opt-in mode. `description` is a `StateDescription`:
 
 | Member | Type | Description |
-|---|---|---|
+| --- | --- | --- |
 | `name` | `string`, optional | The name the devtools show; defaults to the element's class and number |
 | `file` | `string`, optional | The file the devtools group the element under; defaults to the file read from the stack, or none while `location` is `false` |
 
@@ -120,7 +120,7 @@ Leaves `element` out of the devtools; `hideState(element, false)` lists it again
 Sets what the devtools record and list. `options` is a `DevtoolsOptions`; a member left out keeps its setting.
 
 | Member | Type | Default | Description |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `enabled` | `boolean` | `true` | While `false`, nothing is recorded or listed. An element built while `false` is not listed after it is set back to `true` |
 | `registration` | `DevtoolsRegistration` | `'opt-out'` | `'opt-out'` lists every root element that is not hidden, `'opt-in'` only elements named with `describeState()` |
 | `location` | `boolean` | `true` | Whether the stack is captured when an element is built directly, to show the file that built it ([cost](#what-is-listed)). While `false`, an element's file is the one `describeState()` gives, or none |

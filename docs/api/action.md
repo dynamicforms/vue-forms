@@ -27,7 +27,7 @@ await save.execute({ reason: 'toolbar' }); // save.busy is true until this settl
 ## Members
 
 | Member | Description |
-|--------|-------------|
+| --- | --- |
 | `new Action(params?)` | Creates a reactive `Action`. Same parameters as `new Field()` (an `IFieldParams<T, X>`), applied in the same order: `validators` and `actions` are registered first, so an action guarding `access` or `visibility` applies to the assignment from the same object, and each eager action runs once over the final value. [Extended properties](/api/field-base#extended-properties) work as on any element, except for the members of [`ActionValue`](#value), which `Action` declares itself: `label` and `icon` go to its value, and `defaultConfirm` and `defaultReject` are read-only and are set in `value`. `X` accordingly defaults to [`Extras`](/api/field-base#extras) without the keys of `ActionValue` |
 | `busy` | Overrides [`FieldBase.busy`](/api/field-base#prop-busy): `true` from the call to `execute()` until the run it started settles. Overlapping runs are counted. A container holding the action includes this in its own `busy`, so a form reports that a run is in progress below it. An asynchronous validation of the action itself is reported by `validating` |
 | `contribution` | Inherited from [`FieldBase.contribution`](/api/field-base#prop-contribution); always `undefined` on an action, which sends nothing |
@@ -151,7 +151,7 @@ if (result === undefined) {
 ```
 
 | Parameter | Type | Description |
-|-----------|------|-------------|
+| --- | --- | --- |
 | `target` | `CommandTarget` (`FieldBase \| ((action: FieldBase) => FieldBase \| null \| undefined)`) | The element to submit, or a callback that returns it for the action the handler runs on. Required: an action in a bar of actions has the bar as its `parent`, not the form |
 | `handler` | `(value, target) => R \| Promise<R>` | Sends `value` (the target's `value`) and returns what was received |
 | `options.rebind` | `boolean` (`SubmitOptions`) | Default `true`: a result other than `undefined` is written back with `target.rebind(result)`, which makes it the new baseline |
@@ -205,7 +205,7 @@ Every outcome of a submit is the resolved value of `execute()` (and of `Containe
 `SubmitResult<R> | CommandException`:
 
 | Resolved value | Outcome |
-|---|---|
+| --- | --- |
 | `SubmitResult` | the handler returned; the target is rebound to the result (see `options.rebind`) |
 | `SubmitFailedException` | the handler threw or rejected; `cause` is the error, and the target is not changed |
 | `SubmitRefusedException`, `reason` `'invalid'` | the target is invalid after its validation finished; the handler was not called |
@@ -263,7 +263,7 @@ The abstract `ExecuteAction` that `SubmitAction` and `RejectAction` extend: a ha
 submits or rejects a container by its target.
 
 | Member | Description |
-|--------|-------------|
+| --- | --- |
 | `protected abstract readonly target: CommandTarget` | The element the handler works on, or a callback that returns it for the action the handler runs on. A subclass declares it and assigns it in its constructor |
 | `targetFor(action): FieldBase \| undefined` | The element the handler works on when it runs on `action`: `target` itself, or what the callback returns for `action`, `undefined` where it returns `null` or `undefined` |
 
@@ -383,7 +383,7 @@ the members above, whether or not the action declares extended properties.
 ::: details Inherited from Field
 
 | Member | Description |
-|--------|-------------|
+| --- | --- |
 | [`bind(data?, overrides?)`](/api/field#bind-data-overrides-this) | Returns a new element of the same class over `data` |
 | [`touched`](/api/field#prop-touched) | Interaction flag the element stores; writable |
 | [`value`](/api/field#prop-value) | The value the element holds; writable |
@@ -393,7 +393,7 @@ the members above, whether or not the action declares extended properties.
 ::: details Inherited from FieldBase
 
 | Member | Description |
-|--------|-------------|
+| --- | --- |
 | [`access`](/api/field-base#prop-access) | Whether the element accepts input, what it sends to its container, and whether it is validated |
 | [`bindingsOf(declaration)`](/api/field-base#bindingsof-declaration-fieldbase) | Returns every element in the subtree whose `declaration` is the one given |
 | [`clearValidators()`](/api/field-base#clearvalidators-void) | Removes the element's validators and empties `errors` |

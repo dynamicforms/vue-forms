@@ -12,7 +12,7 @@ action instance is shared by every element the action serves. Per-element state 
 `protected state(key, init)`, keyed by the element or by its record, and is released together with the key.
 
 | Hook | Called |
-|---|---|
+| --- | --- |
 | `boundToBinding(binding)` | once for every element the action is attached to |
 | `unregisterFrom(binding)` | once for every element the action is removed from |
 | `resetBinding(binding)` | when a binding is reset to a new binding of its declaration (a member of a bound group, a reused `List` row) |
@@ -78,7 +78,7 @@ actions and, once read, cached computations of its validity and its value. Appro
 build:
 
 | what | per instance |
-|---|---|
+| --- | --- |
 | a `Field` | 0.4 KB |
 | a `Group` of three fields, `value` and `valid` read | 6 KB |
 

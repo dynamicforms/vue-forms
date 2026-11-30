@@ -59,7 +59,8 @@ default `undefined`
 </td></tr>
 <tr class="member-desc"><td colspan="3">
 
-Initial value. Leaving it out, or passing `undefined`, falls back to `originalValue`; an explicit `null` is kept as the value
+Initial value. Leaving it out, or passing `undefined`, falls back to `originalValue`; an explicit `null` is kept as
+the value
 
 </td></tr>
 </tbody>
@@ -206,7 +207,7 @@ is called on.
 ::: details Inherited from FieldBase
 
 | Member | Description |
-|--------|-------------|
+| --- | --- |
 | [`access`](/api/field-base#prop-access) | Whether the element accepts input, what it sends to its container, and whether it is validated |
 | [`bindingsOf(declaration)`](/api/field-base#bindingsof-declaration-fieldbase) | Returns every element in the subtree whose `declaration` is the one given |
 | [`busy`](/api/field-base#prop-busy) | `true` while an `Action.execute()` at or below the element has not settled |
