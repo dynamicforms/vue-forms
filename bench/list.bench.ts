@@ -1,4 +1,4 @@
-import { bench, describe } from 'vitest';
+import { type BenchRunOptions, test } from 'vitest';
 
 import { ValueChangedAction } from '../src/actions/value-changed-action';
 import type { Group } from '../src/group';
@@ -23,8 +23,8 @@ import {
  * and readonly. Every scenario runs over both fixture variants.
  *
  * Sample counts are set per scenario instead of by elapsed time, because one sample of S1b costs seconds. A
- * benchmark function is called once before the timed loop and once before the warmup loop without a sample being
- * recorded, and warmup samples are discarded, so a scenario that has to build its own 1000-row list builds it
+ * benchmark function is called once when it is registered, to detect whether it is asynchronous, without a sample
+ * being recorded, and warmup samples are discarded, so a scenario that has to build its own 1000-row list builds it
  * outside the recorded samples.
  */
 
@@ -76,161 +76,92 @@ function createSiblingWritingList(variant: FixtureVariant): List {
 /** counter behind every write, so no assignment is a no-op the value setter can return from */
 let writes = 0;
 
+/**
+ * Declares a scenario as one test that benchmarks each fixture variant on its own, one after the other, so the
+ * variants do not interleave and only one fixture list is alive at a time. The test has no timeout: one scenario
+ * runs for longer than the default test timeout.
+ */
+function scenario(title: string, options: BenchRunOptions, run: (variant: FixtureVariant) => void) {
+  test(title, { timeout: 0 }, async ({ bench }) => {
+    for (const variant of variants) await bench(variant, () => run(variant)).run(options);
+  });
+}
+
 /** consumes what a scenario produces, so no measured call can be dropped as dead code */
 const sink: unknown[] = [];
 const consume = (value: unknown) => {
   sink[0] = value;
 };
 
-describe('S1a build a 1000-row list via new List(tpl, { value: rows })', () => {
-  variants.forEach((variant) => {
-    bench(
-      variant,
-      () => {
-        consume(new List(createItemTemplate(variant), { value: rows.same }));
-      },
-      BUILD,
-    );
-  });
+scenario('S1a build a 1000-row list via new List(tpl, { value: rows })', BUILD, (variant) => {
+  consume(new List(createItemTemplate(variant), { value: rows.same }));
 });
 
-describe('S1b build a 1000-row list via 1000 push() calls', () => {
-  variants.forEach((variant) => {
-    bench(
-      variant,
-      () => {
-        const list = new List(createItemTemplate(variant));
-        for (let i = 0; i < ROW_COUNT; i++) list.push(rows.same[i]);
-        consume(list);
-      },
-      PUSH,
-    );
-  });
+scenario('S1b build a 1000-row list via 1000 push() calls', PUSH, (variant) => {
+  const list = new List(createItemTemplate(variant));
+  for (let i = 0; i < ROW_COUNT; i++) list.push(rows.same[i]);
+  consume(list);
 });
 
-describe('S2a write one field in row 500 of a 1000-row list, nothing mounted', () => {
-  variants.forEach((variant) => {
-    bench(
-      variant,
-      () => {
-        const row = fixtureList(`S2a-${variant}`, variant).get(TARGET_ROW)!;
-        writes += 1;
-        row.fields[TARGET_FIELD].value = `w-${writes}`;
-      },
-      WRITE,
-    );
-  });
+scenario('S2a write one field in row 500 of a 1000-row list, nothing mounted', WRITE, (variant) => {
+  const row = fixtureList(`S2a-${variant}`, variant).get(TARGET_ROW)!;
+  writes += 1;
+  row.fields[TARGET_FIELD].value = `w-${writes}`;
 });
 
-describe('S2b write one field in row 500 of a 1000-row list with a ValueChangedAction on the list', () => {
-  variants.forEach((variant) => {
-    bench(
-      variant,
-      () => {
-        const list = fixtureList(`S2b-${variant}`, variant, (built) => {
-          built.registerAction(new ValueChangedAction(() => undefined));
-        });
-        writes += 1;
-        list.get(TARGET_ROW)!.fields[TARGET_FIELD].value = `w-${writes}`;
-      },
-      WRITE,
-    );
-  });
+scenario(
+  'S2b write one field in row 500 of a 1000-row list with a ValueChangedAction on the list',
+  WRITE,
+  (variant) => {
+    const list = fixtureList(`S2b-${variant}`, variant, (built) => {
+      built.registerAction(new ValueChangedAction(() => undefined));
+    });
+    writes += 1;
+    list.get(TARGET_ROW)!.fields[TARGET_FIELD].value = `w-${writes}`;
+  },
+);
+
+// the list is one row shorter after every sample, so the scenario reports the average over a list shrinking
+// from ROW_COUNT to ROW_COUNT minus the sample count
+scenario('S3 list.remove(500) on a 1000-row list', REMOVE, (variant) => {
+  consume(fixtureList(`S3-${variant}`, variant).remove(TARGET_ROW));
 });
 
-describe('S3 list.remove(500) on a 1000-row list', () => {
-  variants.forEach((variant) => {
-    // the list is one row shorter after every sample, so the scenario reports the average over a list shrinking
-    // from ROW_COUNT to ROW_COUNT minus the sample count
-    bench(
-      variant,
-      () => {
-        consume(fixtureList(`S3-${variant}`, variant).remove(TARGET_ROW));
-      },
-      REMOVE,
-    );
-  });
+scenario('S4a list.value = rows, same length', ASSIGN, (variant) => {
+  fixtureList(`S4a-${variant}`, variant).value = rows.same;
 });
 
-describe('S4a list.value = rows, same length', () => {
-  variants.forEach((variant) => {
-    bench(
-      variant,
-      () => {
-        fixtureList(`S4a-${variant}`, variant).value = rows.same;
-      },
-      ASSIGN,
-    );
-  });
+// the two arrays alternate, so every assignment lands on a list whose length differs from the one assigned
+scenario('S4b list.value = rows, different length', ASSIGN, (variant) => {
+  const list = fixtureList(`S4b-${variant}`, variant);
+  writes += 1;
+  list.value = writes % 2 === 0 ? rows.same : rows.longer;
 });
 
-describe('S4b list.value = rows, different length', () => {
-  variants.forEach((variant) => {
-    // the two arrays alternate, so every assignment lands on a list whose length differs from the one assigned
-    bench(
-      variant,
-      () => {
-        const list = fixtureList(`S4b-${variant}`, variant);
-        writes += 1;
-        list.value = writes % 2 === 0 ? rows.same : rows.longer;
-      },
-      ASSIGN,
-    );
-  });
+// the two arrays alternate, so f0 changes in every row and its action runs once per row
+scenario(
+  'S4c list.value = rows, same length, with a ValueChangedAction on f0 that writes f7 of the row',
+  ASSIGN,
+  (variant) => {
+    const list = fixtureList(`S4c-${variant}`, variant, undefined, createSiblingWritingList);
+    writes += 1;
+    list.value = writes % 2 === 0 ? rows.same : rows.other;
+  },
+);
+
+scenario('S6 read list.valid on a 1000-row list', READ, (variant) => {
+  consume(fixtureList(`S6-${variant}`, variant).valid);
 });
 
-describe('S4c list.value = rows, same length, with a ValueChangedAction on f0 that writes f7 of the row', () => {
-  variants.forEach((variant) => {
-    // the two arrays alternate, so f0 changes in every row and its action runs once per row
-    bench(
-      variant,
-      () => {
-        const list = fixtureList(`S4c-${variant}`, variant, undefined, createSiblingWritingList);
-        writes += 1;
-        list.value = writes % 2 === 0 ? rows.same : rows.other;
-      },
-      ASSIGN,
-    );
-  });
+scenario('S6 write one field in row 500, then read list.valid', WRITE, (variant) => {
+  const list = fixtureList(`S6w-${variant}`, variant);
+  writes += 1;
+  list.get(TARGET_ROW)!.fields[TARGET_FIELD].value = `w-${writes}`;
+  consume(list.valid);
 });
 
-describe('S6 read list.valid on a 1000-row list', () => {
-  variants.forEach((variant) => {
-    bench(
-      variant,
-      () => {
-        consume(fixtureList(`S6-${variant}`, variant).valid);
-      },
-      READ,
-    );
-  });
-});
-
-describe('S6 write one field in row 500, then read list.valid', () => {
-  variants.forEach((variant) => {
-    bench(
-      variant,
-      () => {
-        const list = fixtureList(`S6w-${variant}`, variant);
-        writes += 1;
-        list.get(TARGET_ROW)!.fields[TARGET_FIELD].value = `w-${writes}`;
-        consume(list.valid);
-      },
-      WRITE,
-    );
-  });
-});
-
-describe('S7 list.access = readonly, then back to editable, on a 1000-row list', () => {
-  variants.forEach((variant) => {
-    bench(
-      variant,
-      () => {
-        const list = fixtureList(`S7-${variant}`, variant);
-        list.access = 'readonly';
-        list.access = 'editable';
-      },
-      WRITE,
-    );
-  });
+scenario('S7 list.access = readonly, then back to editable, on a 1000-row list', WRITE, (variant) => {
+  const list = fixtureList(`S7-${variant}`, variant);
+  list.access = 'readonly';
+  list.access = 'editable';
 });

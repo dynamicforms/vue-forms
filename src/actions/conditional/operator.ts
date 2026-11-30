@@ -1,5 +1,5 @@
 /** The operators of a `Statement`: logic operators combine statements, comparators compare operands. */
-enum Operator {
+export enum Operator {
   // Logic Operators
   NOT = 0,
   OR = 1,
@@ -21,8 +21,10 @@ enum Operator {
   NOT_INCLUDES = -10,
 }
 
-// eslint-disable-next-line @typescript-eslint/no-namespace, no-redeclare
-namespace Operator {
+// exported, as the enum is: vite-plugin-dts appends a local `declare namespace` to every declaration bundle, where it
+// conflicts with the exported enum
+// eslint-disable-next-line @typescript-eslint/no-namespace
+export namespace Operator {
   export function fromString(operator: string): Operator {
     const op = operator.toLowerCase();
     if (op === 'not') return Operator.NOT;

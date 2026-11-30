@@ -1,5 +1,5 @@
-/// <reference types="vitest" />
-import { readdirSync, readFileSync, renameSync } from 'fs';
+/// <reference types="vitest/config" />
+import { readdirSync, readFileSync, renameSync, writeFileSync } from 'fs';
 import { resolve } from 'path';
 import { defineConfig } from 'vite';
 import dts from 'vite-plugin-dts';
@@ -10,17 +10,32 @@ export default defineConfig({
   plugins: [
     dts({
       tsconfigPath: './tsconfig.build.json',
-      rollupTypes: true,
+      bundleTypes: {
+        // api-extractor resolves the package's own name as an installed package, which the repository does not
+        // contain, so a plugin entry's declarations keep importing it instead of inlining a copy of its types
+        extractorConfig: {
+          compiler: {
+            overrideTsconfig: {
+              compilerOptions: { paths: { '@dynamicforms/vue-forms': ['./node_modules/@dynamicforms/vue-forms'] } },
+            },
+          },
+        },
+      },
       // a plugin entry imports the package by its name, so its declarations refer to the package's, not a copy
       aliasesExclude: ['@dynamicforms/vue-forms'],
-      // the rolled-up declarations are named after the base name of each entry; they are moved next to the
-      // entry's JavaScript, over the unrolled file tsc emitted there.
+      // the bundled declarations are named after each entry; the main entry's are moved to the `types` path.
       // The build fails when the declarations import a type by a node_modules path, which does not resolve in a
       // consumer's installation.
       afterBuild() {
         const dist = resolve(import.meta.dirname, 'dist');
         renameSync(resolve(dist, 'dynamicforms-vue-forms.d.ts'), resolve(dist, 'index.d.ts'));
-        renameSync(resolve(dist, 'tracking.d.ts'), resolve(dist, 'plugins/tracking.d.ts'));
+        // the plugin appends the sources' module augmentations to every bundle; a plugin entry's bundle does not
+        // declare the types they name, and the package it imports carries them
+        const tracking = resolve(dist, 'plugins/tracking.d.ts');
+        const content = readFileSync(tracking, 'utf-8');
+        const augmentations = content.indexOf("\ndeclare module '");
+        const eol = content.includes('\r\n') ? '\r\n' : '\n';
+        if (augmentations >= 0) writeFileSync(tracking, `${content.slice(0, augmentations).trimEnd()}${eol}`);
         const nodeModulesImport = /(?:from |import\()['"][^'"]*node_modules[^'"]*['"]/g;
         const paths = readdirSync(dist, { recursive: true, encoding: 'utf-8' })
           .filter((file) => file.endsWith('.d.ts'))
