@@ -24,7 +24,7 @@
             ></v-btn>
           </div>
 
-          <v-row dense>
+          <v-row density="compact">
             <v-col v-for="(score, position) in round.items" :key="position" cols="6" sm="3">
               <v-text-field
                 v-model.number="score.value"

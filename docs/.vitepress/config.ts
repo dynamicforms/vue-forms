@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitepress';
+import { resolve } from 'node:path';
 import vuetify from 'vite-plugin-vuetify';
 
 export default defineConfig({
@@ -84,8 +85,22 @@ export default defineConfig({
   },
   vite: {
     plugins: [vuetify()],
+    resolve: {
+      alias: {
+        '@': resolve(import.meta.dirname, '../../src'),
+      },
+    },
     optimizeDeps: {
-      include: ['vuetify'],
+      // overlays stack correctly only when every Vuetify module comes from the same pre-bundle
+      include: [
+        'vuetify',
+        'vuetify/components',
+        'vuetify/directives',
+        ...[
+          'VAlert', 'VBtn', 'VCard', 'VCheckbox', 'VChip', 'VChipGroup', 'VForm', 'VGrid', 'VIcon', 'VLocaleProvider',
+          'VMenu', 'VOverlay', 'VSelect', 'VSwitch', 'VTextarea', 'VTextField', 'VTooltip',
+        ].map((name) => `vuetify/components/${name}`),
+      ],
     },
     ssr: {
       noExternal: ['vuetify'],

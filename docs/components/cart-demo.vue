@@ -3,7 +3,7 @@
     <v-card class="mb-4">
       <v-card-title>Cart</v-card-title>
       <v-card-text>
-        <v-row v-for="(item, index) in cart.items" :key="index" dense align="center">
+        <v-row v-for="(item, index) in cart.items" :key="index" class="align-center" density="compact">
           <v-col cols="5">{{ item.name }}</v-col>
           <v-col cols="3" class="text-right">{{ item.price.toFixed(2) }}</v-col>
           <v-col cols="4">
@@ -29,7 +29,7 @@
         ></v-text-field>
         <v-switch v-model="cart.pickup" label="Collect in the shop" color="primary" hide-details></v-switch>
 
-        <v-row dense>
+        <v-row density="compact">
           <v-col cols="12" sm="6">
             <v-text-field
               v-model="cart.delivery.street"

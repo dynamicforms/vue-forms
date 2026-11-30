@@ -4,7 +4,7 @@
       <v-card-title>Person Form</v-card-title>
       <v-card-text>
         <v-form @submit.prevent>
-          <v-row v-for="(field, name) in personForm.fields" :key="name" dense align="center">
+          <v-row v-for="(field, name) in personForm.fields" :key="name" class="align-center" density="compact">
             <v-col cols="12" sm="6">
               <div v-if="field.visibility !== 'suppress'" :style="visibilityStyle[field.visibility]">
                 <v-switch

@@ -14,7 +14,7 @@
     "markdown-it-attrs": "^5.0.1",
     "vue": "^3.5.2",
     "vue-markdown-render": "^3.0.0",
-    "vuetify": "^3.13.8"
+    "vuetify": "^4.3.5"
   },
   "devDependencies": {
     "@mdi/font": "^7.4.47",
