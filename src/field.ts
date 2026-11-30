@@ -67,6 +67,7 @@ class Field<T = any, X extends object = Extras> extends FieldBase<T, X> {
     return this._value;
   }
 
+  /** A write into an object the value holds is a change only with the tracking plugin (plugins/tracking.ts). */
   set value(newValue: T) {
     const oldValue = this._value;
     // the write is applied whatever the access: access determines what the field sends and whether an input

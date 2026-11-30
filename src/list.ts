@@ -35,6 +35,7 @@ function refuseIndex(index: number, method: string): void {
   if (!Number.isInteger(index)) throw new RangeError(`List.${method}(): the index must be an integer, got ${index}`);
 }
 
+/** A list of rows, each an element bound from the item template (a `Group` by default). */
 export class List<R extends FieldBase = Group, X extends object = Extras> extends Container<ListValue<R>, X> {
   get [Symbol.toStringTag](): string {
     return 'List';

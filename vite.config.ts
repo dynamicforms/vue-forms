@@ -86,6 +86,7 @@ export default defineConfig({
       // The published file keeps its whitespace: Vite's format:'es' library build always keeps it
       // (resolveEsbuildTranspileOptions forces minifyWhitespace: false regardless of esbuild options), and a
       // consumer's bundler minifies its own output, so the file size on disk is not the size an application ships.
+      // ESM only: a second build would duplicate the classes and symbols instanceof relies on (rationale, "One build")
       output: [
         {
           format: 'es',

@@ -187,6 +187,9 @@ export function listSlots<R extends FieldBase = Group>(): ListSlots<R> {
   return { ...containerSlots<ListValue<R>>(), rows: null, rowsVersion: 0, cachedItems: null, cachedItemsVersion: -1 };
 }
 
+// Methods one class calls on another where `protected` does not reach are keyed by these symbols. The package does
+// not export them, so an application cannot call them.
+
 /** What `Container.sent()` returns for a child that sends nothing to the composed value. */
 export const Omitted = Symbol('Container.omitted');
 

@@ -89,3 +89,21 @@ through `instanceof` and module-level `Symbol()` values. A program that loads tw
 build and a CJS build) has two of every class and two of every symbol, so a `Field` built by one copy fails
 `instanceof` in the other. A CommonJS consumer loads the package through `require()` of an ES module, which Node
 supports without a flag from 22.12; on 22.0–22.11 it needs `--experimental-require-module`.
+
+## What the library leaves to the application
+
+- **Derived values**: a Vue `computed` beside the elements. An element has no `computed` option.
+- **A value loaded for another value**: a `watch` that writes the result into a field, so it is validated and
+  announced ([A value loaded for another value](/guide/cookbook#a-value-loaded-for-another-value)). There is no
+  asynchronous derived value.
+- **Server state**: a query library fetches and caches it; the form is built from the first result and rebinds to later
+  ones ([Data from a server cache](/guide/cookbook#data-from-a-server-cache)).
+- **State read and replaced as a whole**: one `Field` or a `shallowRef`
+  ([Memory per element](/guide/bindings#memory-per-element)).
+
+## Not provided
+
+- **Switching off transaction snapshots**: a transaction without snapshots cannot roll back a half-applied operation.
+- **Copy on write in the tracking plugin**: a row read from a field's value would leave the value at its first write.
+- **A path argument to `Group.field()`**: a member name may contain `.`;
+  [`elementAt()`](/api/container#elementat-root-path-fieldbase-undefined) takes a path.

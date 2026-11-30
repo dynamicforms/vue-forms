@@ -52,7 +52,10 @@ export interface Plugin {
    * where the transaction is rolled back.
    */
   onElementAdopted?(element: FieldBase): void;
-  /** Called after every committed transaction, once its changes are announced. Not called after a rollback. */
+  /**
+   * Called with no arguments after every committed transaction, once its changes are announced; not after a rollback.
+   * No per-event hook: a handler can roll back a commit whose events a hook would already have received.
+   */
   onCommit?(): void;
 }
 
@@ -142,8 +145,8 @@ export function noteItemTemplate(element: FieldBase): void {
 
 /** Runs the `onElementCreated` hooks. */
 export function elementCreated(element: FieldBase): void {
-  // the devtools plugin is installed on the first element built in development; the condition is written out so
-  // that a production build drops the call and, with it, the devtools modules
+  // the devtools plugin is installed on the first element built in development, so it also lists elements built
+  // before the application's entry code runs; a production build drops the call and the devtools modules
   if (process.env.NODE_ENV !== 'production') installDevtools();
   const binding = bindingDepth > 0;
   for (const plugin of createdHooks) plugin.onElementCreated!(element, binding);

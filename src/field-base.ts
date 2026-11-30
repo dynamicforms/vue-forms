@@ -169,7 +169,8 @@ export abstract class FieldBase<T = any, X extends object = Extras> {
    * `#raw` is the same object without the proxy, used for bookkeeping that nothing renders from.
    *
    * Both are private class fields, so reflection over the element does not reach the state or the parent link in
-   * it. A subclass reads its own slot type through the accessors below.
+   * it, and `JSON.stringify` or a lodash walk does not recurse from a child into its parent. A subclass reads its own
+   * slot type through the accessors below.
    */
   readonly #state: ElementSlots<T>;
 
@@ -213,6 +214,10 @@ export abstract class FieldBase<T = any, X extends object = Extras> {
    * Replaces the data this element holds with `data`, in place. The instance, its actions, its extended properties
    * and its position in its container are unchanged, and the element ends in the state `bind(data)` produces: the
    * values are written, the change history starts over and the validators run.
+   *
+   * A key missing from `data` takes the declaration's value. The element keeps its `access`, `visibility` and
+   * extended properties; bindings below it take their declaration's. Members announce their changes, the element
+   * announces a validity change but no value change.
    */
   rebind(data: T): this {
     transactional((tx) => {
@@ -615,6 +620,7 @@ export abstract class FieldBase<T = any, X extends object = Extras> {
    * bound from for a binding, transitively, so a binding of a binding has the same declaration. Every row a `List`
    * builds from its item template is a binding of it, so a row's member and the corresponding item template member
    * have the same `declaration`, and an action registered on the item template can distinguish the two.
+   * `registerAction()` on a binding registers on its declaration (see `boundActions`).
    */
   get declaration(): FieldBase {
     return this.#raw.declaration ?? this;
@@ -1409,6 +1415,7 @@ export abstract class FieldBase<T = any, X extends object = Extras> {
     return this.value;
   }
 
+  /** Compares `value`, not `fullValue`: an edit of an element that is not sent does not count. */
   get isChanged(): boolean {
     return !isEqual(this.value, this.originalValue);
   }

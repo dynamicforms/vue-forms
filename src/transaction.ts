@@ -29,7 +29,7 @@ export interface TxStructuralEvent {
 /**
  * The protocol a transaction uses to call its participants. The members are symbol-keyed, so a consumer cannot
  * reach them by name or collide with them, and they are on the prototype, so a walk over an element's own keys
- * does not find them.
+ * does not find them. See the comment above `Omitted` in element-state.ts.
  */
 export const TxCapture = Symbol('Transaction.capture');
 /** whether the element is not sent at all, read without tracking */
@@ -446,7 +446,8 @@ function rejectThenable(result: unknown): void {
 
 /**
  * Runs `fn` as one atomic change. Its writes are applied to the elements immediately, and the resulting events are
- * announced once, at the end, for the net result.
+ * announced once, at the end, for the net result. It is a free function: one transaction is open at a time, and
+ * every mutating operation joins it.
  *
  * A call made while a transaction is open joins it: nothing is committed until the outermost call returns. An
  * exception thrown from `fn` rolls back the whole transaction and is rethrown; `tx.rollback()` rolls it back

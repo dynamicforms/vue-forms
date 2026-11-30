@@ -11,7 +11,8 @@ import FieldActionBase, { Outermost } from './field-action-base';
  * outermost handler and calls the earlier ones through its `supr` argument. A handler that does not call `supr`
  * ends the run, and one that calls it may transform the result.
  *
- * Lookups walk the array; there is no keyed index.
+ * Lookups walk the array; there is no keyed index. `supr` recurses on the call stack, so about 1300 handlers under
+ * one identifier on one element raise a `RangeError`.
  */
 export default class ActionsMap {
   /**

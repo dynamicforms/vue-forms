@@ -2,6 +2,8 @@ import type { FieldBase } from '@/field-base';
 import { FieldActionExecute } from '@/field.interface';
 import { currentTransaction } from '@/transaction';
 
+// The symbols below are not exported from the package; see the comment above `Omitted` in element-state.ts.
+
 /**
  * Marks an action that runs outermost in its chain: `ActionsMap` keeps it above every action registered without
  * the mark, so a handler that does not call `supr` cannot keep it from running.

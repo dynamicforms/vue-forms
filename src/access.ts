@@ -10,8 +10,8 @@
  * | `'disabled'`      | no            | nothing: the key or row is left out    |
  * | `'disabled-null'` | no            | `null`                                 |
  *
- * An element that sends nothing is not counted in its container's validity. `fullValue` contains every element
- * whatever its access.
+ * An element that sends nothing is neither validated nor counted in its container's validity. `fullValue` contains
+ * every element whatever its access.
  */
 export type Access = 'editable' | 'readonly' | 'disabled' | 'disabled-null';
 

@@ -1,6 +1,7 @@
 /**
  * The namespace of the error codes this library declares. A code the library raises is `${ERROR_NAMESPACE}.<code>`,
- * such as `vue-forms.required`.
+ * such as `vue-forms.required`. A full code splits at its last `.`. A code the application passes in is stored as
+ * given, without a prefix or a check.
  */
 export const ERROR_NAMESPACE = 'vue-forms';
 
