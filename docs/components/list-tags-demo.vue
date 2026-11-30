@@ -3,7 +3,7 @@
     <v-card class="mb-4">
       <v-card-title>Tags</v-card-title>
       <v-card-text>
-        <v-row v-for="(tag, index) in tags.items" :key="index" align="start" dense>
+        <v-row v-for="(tag, index) in tags.items" :key="index" class="align-start" density="compact">
           <v-col cols="10" sm="6">
             <v-text-field
               v-model="tag.value"

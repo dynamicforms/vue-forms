@@ -4,7 +4,7 @@
       <v-card-title>Invoice Line Items</v-card-title>
       <v-card-text>
         <v-form @submit.prevent>
-          <v-row v-for="(row, index) in rows" :key="index" align="start" dense>
+          <v-row v-for="(row, index) in rows" :key="index" class="align-start" density="compact">
             <v-col cols="12" sm="5">
               <v-text-field
                 v-model="row.fields.description.value"
