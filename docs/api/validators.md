@@ -109,8 +109,9 @@ class Even extends Validators.Validator<number> {
 
 ### Asynchronous validation
 
-When the validation function returns a `Promise`, `field.validating` becomes `true` immediately (the field counts
-its pending asynchronous runs) and `field.errors` / `field.valid` are updated when the promise settles. Every
+When the validation function returns a promise, `field.validating` becomes `true` immediately (the field counts
+its pending asynchronous runs) and `field.errors` / `field.valid` are updated when the promise settles. Any thenable
+is such a promise, also one of another realm or of a promise library that is not an instance of `Promise`. Every
 container above the field reads `validating` as `true` while the run is pending, so a form reads its own
 `validating` without iterating its fields. `busy` covers the pending `Action.execute()` runs below the form and does
 not include validation. `pending` is `true` while either is: the UI blocks submit on it, and `settled()` is the

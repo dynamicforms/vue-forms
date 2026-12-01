@@ -55,6 +55,11 @@ export type ValidationErrorOptions =
 
 const ValidatorClassIdentifier = Symbol('Validator');
 
+/** Whether `result` is an asynchronous answer: any thenable, so a promise of another realm or library counts. */
+function isThenable<R>(result: R | Promise<R>): result is Promise<R> {
+  return result != null && typeof (result as PromiseLike<R>).then === 'function';
+}
+
 /** Replaces each `{name}` placeholder in `template` with `params[name]`; one without a matching param stays. */
 function interpolate(template: string, params: Record<string, unknown>): string {
   // one pass over the template, so a substituted value that contains a placeholder is not substituted again
@@ -136,13 +141,13 @@ export class Validator<T = any> extends ValueChangedAction {
           field.validate(); // recompute the field's validity
         });
 
-      if (errors instanceof Promise) {
+      if (isThenable(errors)) {
         // only a pending run can be cancelled; a rollback of the transaction reverts the change this run examines,
         // so it cancels the run
         runs.abandon = abandon;
         startedIn?.whenRolledBack(abandon);
         const endValidating = field[BeginValidating]();
-        errors
+        Promise.resolve(errors)
           .then(
             (err) => {
               if (isCurrent()) processErrors(err);

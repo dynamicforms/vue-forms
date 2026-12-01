@@ -231,6 +231,35 @@ describe('a synchronous validator fails', () => {
   });
 });
 
+describe('a validator answers with a thenable that is not a Promise', () => {
+  /** a promise-like answer of another library or realm, settled on the next macrotask */
+  const thenable = <T>(produce: () => T): PromiseLike<T> => ({
+    then: (onFulfilled, onRejected) => sleep(0).then(produce).then(onFulfilled, onRejected),
+  });
+  // the validation function's type names Promise; a value of another realm or library passes as one
+  const foreign = <T>(produce: () => T) => thenable(produce) as Promise<T>;
+
+  it.each(['good', 'bad', 'down'])('keeps %s written and shows the verdict once it settles', async (value) => {
+    const check = new Validators.Validator<string>((checked) =>
+      foreign(() => {
+        if (checked === 'down') throw new Error('validation service is down');
+        return checked === 'bad' ? [new ValidationError('app.taken', {}, 'taken')] : null;
+      }),
+    );
+    const field = new Field({ value: 'initial', validators: [check] });
+    await field.settled();
+
+    field.value = value;
+    expect(field.value).toBe(value);
+    expect(field.validating).toBe(true);
+    await field.settled();
+
+    expect(field.value).toBe(value);
+    expect(codes(field)).toEqual(expectedCodes(value));
+    expect(field.valid).toBe(value === 'good');
+  });
+});
+
 describe('a SubmitAction waits for the validation in flight', () => {
   describe.each(ASYNC_TIMINGS)('validator answers %s', (timing) => {
     it.each(['good', 'bad', 'down'])('submits %s only where the verdict accepts it', async (value) => {
