@@ -313,7 +313,8 @@ describe('Conditional actions over the rows of a List', () => {
 
     expect(list.get(4999)!.fields.detail.visibility).toBe('full');
     expect(list.get(0)!.fields.detail.visibility).toBe('suppress');
-  });
+    // 5000 rows take about a second, several under load: the default 5 s limit is not what this test checks
+  }, 30_000);
 });
 
 describe('Complex Conditional Actions', () => {
