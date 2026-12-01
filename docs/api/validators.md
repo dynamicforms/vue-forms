@@ -109,8 +109,9 @@ class Even extends Validators.Validator<number> {
 
 ### Asynchronous validation
 
-When the validation function returns a `Promise`, `field.validating` becomes `true` immediately (the field counts
-its pending asynchronous runs) and `field.errors` / `field.valid` are updated when the promise settles. Every
+When the validation function returns a promise, `field.validating` becomes `true` immediately (the field counts
+its pending asynchronous runs) and `field.errors` / `field.valid` are updated when the promise settles. Any thenable
+is such a promise, also one of another realm or of a promise library that is not an instance of `Promise`. Every
 container above the field reads `validating` as `true` while the run is pending, so a form reads its own
 `validating` without iterating its fields. `busy` covers the pending `Action.execute()` runs below the form and does
 not include validation. `pending` is `true` while either is: the UI blocks submit on it, and `settled()` is the
@@ -134,6 +135,10 @@ A rejected promise produces no result, and the field is not treated as valid:
 
 In both cases the run counts as finished, so `validating` returns to `false`, and the rejection is not reported as an
 unhandled rejection.
+
+A validation function that throws fails the check in the same way, at once: the value stays written, this
+validator's errors on the field are replaced by the `vue-forms.validation_failed` error and the exception is logged
+once as `console.error('Validation failed', reason)`. The write and the construction of the field do not throw.
 
 A validator does not re-run by itself once the value is unchanged: assigning the value the field already holds is
 a no-op, so the `vue-forms.validation_failed` error remains until a new run starts. Call `field.validate(true)` (on the
@@ -489,7 +494,7 @@ the library uses, with their params and the English detail:
 | `vue-forms.length_in_range` | `LengthInRange` | `newValue`, `oldValue`, `minLength`, `maxLength` | `Length must be between {minLength} and {maxLength}` |
 | `vue-forms.in_allowed_values` | `InAllowedValues` | `newValue`, `oldValue`, `allowedValues`, `allowedAsText` | `Must be one of [{allowedAsText}]` |
 | `vue-forms.compare_to` | `CompareTo` | `newValue`, `oldValue`, `otherValue` | `Value does not match the comparison with {otherValue}` |
-| `vue-forms.validation_failed` | a rejected validation promise | none | `Validation could not be completed` |
+| `vue-forms.validation_failed` | a validation function that throws or whose promise rejects | none | `Validation could not be completed` |
 
 `{name}` substitution is textual and runs in one pass, so a substituted value that contains a placeholder is not
 substituted again: a value that is an object, such as `newValue` of a group,

@@ -83,11 +83,17 @@ describe('Action registration', () => {
 
   it('undoes a registration whose eager run throws', () => {
     const field = new Field({ value: 1 });
-    const failing = new Validators.Validator(() => {
-      throw new Error('failing validator');
+    // an eager handler runs once on registration; a validator does not throw, it reports the failure on the field
+    class FailingEager extends ValueChangedAction {
+      get eager() {
+        return true;
+      }
+    }
+    const failing = new FailingEager(() => {
+      throw new Error('failing eager handler');
     });
 
-    expect(() => field.registerAction(failing)).toThrow('failing validator');
+    expect(() => field.registerAction(failing)).toThrow('failing eager handler');
 
     field.value = 2;
     expect(field.value).toBe(2);

@@ -55,6 +55,11 @@ export type ValidationErrorOptions =
 
 const ValidatorClassIdentifier = Symbol('Validator');
 
+/** Whether `result` is an asynchronous answer: any thenable, so a promise of another realm or library counts. */
+function isThenable<R>(result: R | Promise<R>): result is Promise<R> {
+  return result != null && typeof (result as PromiseLike<R>).then === 'function';
+}
+
 /** Replaces each `{name}` placeholder in `template` with `params[name]`; one without a matching param stays. */
 function interpolate(template: string, params: Record<string, unknown>): string {
   // one pass over the template, so a substituted value that contains a placeholder is not substituted again
@@ -101,9 +106,21 @@ export class Validator<T = any> extends ValueChangedAction {
       // this run now has the newest number, so the run it replaces is no longer current and its signal aborts
       superseded?.();
 
+      // the error a failed check leaves: the field is invalid until a later run of the validator succeeds, and the
+      // reason is logged, because the error says only that the check did not complete
+      const failure = (reason: unknown): ValidationError[] => {
+        console.error('Validation failed', reason);
+        return [new ValidationError(namespaced('validation_failed'), {}, 'Validation could not be completed')];
+      };
+
       // an element that is not sent is not validated: the run produces no errors and removes this validator's
-      // errors
-      const errors = field[SentNowhere]() ? [] : validationFn(newValue, oldValue, field, controller.signal) || [];
+      // errors. A function that throws fails the check as a rejected promise does: the value stays written.
+      let errors: ValidationFunctionResult | Promise<ValidationFunctionResult>;
+      try {
+        errors = field[SentNowhere]() ? [] : validationFn(newValue, oldValue, field, controller.signal) || [];
+      } catch (reason) {
+        errors = failure(reason);
+      }
 
       // replacing this validator's errors and recomputing validity are one change: a run that settles after the
       // operation that started it opens its own transaction here, and one that settles during it joins the open
@@ -124,28 +141,21 @@ export class Validator<T = any> extends ValueChangedAction {
           field.validate(); // recompute the field's validity
         });
 
-      if (errors instanceof Promise) {
+      if (isThenable(errors)) {
         // only a pending run can be cancelled; a rollback of the transaction reverts the change this run examines,
         // so it cancels the run
         runs.abandon = abandon;
         startedIn?.whenRolledBack(abandon);
         const endValidating = field[BeginValidating]();
-        errors
+        Promise.resolve(errors)
           .then(
             (err) => {
               if (isCurrent()) processErrors(err);
             },
             (reason) => {
-              // a rejection replaces this validator's errors with one `vue-forms.validation_failed` error, so the field
-              // is invalid and the form cannot be submitted until a later run of the validator succeeds. The error has
-              // this validator's source stamp, so the next successful run removes it like any other error of its
-              // own. The error message says only that the check did not complete, so the reason is logged.
-              if (isCurrent()) {
-                processErrors([
-                  new ValidationError(namespaced('validation_failed'), {}, 'Validation could not be completed'),
-                ]);
-                console.error('Validation failed', reason);
-              }
+              // a rejection replaces this validator's errors with one `vue-forms.validation_failed` error. The error
+              // has this validator's source stamp, so the next successful run removes it like any other of its own.
+              if (isCurrent()) processErrors(failure(reason));
             },
           )
           .finally(() => {

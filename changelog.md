@@ -5,6 +5,18 @@ All notable changes to `@dynamicforms/vue-forms` will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0-alpha.6] - 2026-12-01
+
+### Fixed
+
+- A validation function that throws synchronously fails the check as a rejected promise does: the value stays
+  written, the field shows the `vue-forms.validation_failed` error and the exception is logged. The write, or the
+  construction of the field, threw and the value was reverted, so the field kept and sent the previous value as
+  valid while the input showed the new one.
+- A promise a validation function returns is an asynchronous answer also when it is not an instance of `Promise`, such
+  as a promise of another realm or of a promise library: any thenable. Such a promise made the write throw, and the
+  value was reverted.
+
 ## [3.0.0-alpha.5] - 2026-11-27
 
 ### Changed
