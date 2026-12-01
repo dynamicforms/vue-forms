@@ -255,9 +255,10 @@ decide when to show errors.
 
 An asynchronous validator returns a promise. `validating` counts the runs in progress on the element and on every
 element below it, so a form's `validating` covers the whole tree. Only the newest run determines that validator's
-result on a field. A rejected promise makes the field invalid with a `vue-forms.validation_failed` error
-(`Validation could not be completed`). When a run's result is no longer used, the `AbortSignal` passed to its
-validation function is aborted, so the work behind it can be cancelled.
+result on a field. A rejected promise, or a validation function that throws, makes the field invalid with a
+`vue-forms.validation_failed` error (`Validation could not be completed`) and leaves the value written. When a
+run's result is no longer used, the `AbortSignal` passed to its validation function is aborted, so the work behind it
+can be cancelled.
 
 `busy` is `true` while an `Action.execute()` at or below the element has not settled, and `false` otherwise.
 `busy` does not include validation, and `validating` does not
