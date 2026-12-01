@@ -40,6 +40,8 @@ import {
   view,
 } from '../index';
 
+import { expectVueWarning } from '@/test-utils/vue-warnings';
+
 /**
  * The recipes of docs/guide/cookbook.md, each run as the page writes it.
  */
@@ -888,6 +890,9 @@ describe('Cookbook: application state', () => {
 
     mount(Owner);
     expect(seen).toEqual([owned, owned]);
+    // Vue reports the missing provider, then the component whose setup threw as one without a render function
+    expectVueWarning('injection "Symbol(cart)" not found');
+    expectVueWarning('Component is missing template or render function');
     expect(() => mount(Child)).toThrow('useCart()');
   });
 });
