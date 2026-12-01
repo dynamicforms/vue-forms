@@ -66,12 +66,14 @@ jobs:
           coverage-files: coverage/coverage-final.json
           # bench/ holds the benchmarks and their harnesses, docs/ the VitePress site and its demo components,
           # scripts/ the lint runner and the checks run against the built artefact, and src/tests/ the test
-          # fixtures: none is library code
+          # fixtures, src/test-setup.ts and src/test-utils/ the test harness: none is library code
           extra-ignore-patterns: |
             bench/**
             docs/**
             scripts/**
             src/tests/**
+            src/test-setup.ts
+            src/test-utils/**
           log-level: INFO
           base-ref: ${{ github.base_ref }}
           head-ref: HEAD
