@@ -223,6 +223,52 @@ describe('a synchronous validator fails', () => {
     expect(codes(field)).toEqual([]);
   });
 
+  it('on a list row added with the value, keeps the row and shows the failure', () => {
+    const list = new List(new Field({ value: '', validators: [remoteCheck('sync')] }), { value: [] });
+
+    list.push('down');
+
+    expect(list.value).toEqual(['down']);
+    expect(codes(list.get(0) as Field)).toEqual(['vue-forms.validation_failed']);
+    expect(list.valid).toBe(false);
+  });
+
+  it('in a comparison, keeps the value of the compared field and shows the failure', () => {
+    const form = new Group({
+      password: new Field({ value: 'secret' }),
+      repeat: new Field({
+        value: 'secret',
+        validators: [
+          new Validators.CompareTo('password', (mine: string, other: string) => {
+            if (other === 'down') throw new Error('comparison failed');
+            return mine === other;
+          }),
+        ],
+      }),
+    });
+
+    form.fields.password.value = 'down';
+
+    expect(form.fields.password.value).toBe('down');
+    expect(codes(form.fields.repeat)).toEqual(['vue-forms.validation_failed']);
+    expect(form.valid).toBe(false);
+  });
+
+  it('refuses a submit of the value', async () => {
+    const handler = vi.fn();
+    const form = new Group({
+      name: new Field({ value: 'initial', validators: [remoteCheck('sync')] }),
+      save: new Action({ actions: [new SubmitAction((action) => action.parent, handler)] }),
+    });
+    form.fields.name.value = 'down';
+
+    const result = await form.fields.save.execute();
+
+    expect(handler).not.toHaveBeenCalled();
+    expect((result as SubmitRefusedException).reason).toBe('invalid');
+    expect(form.fields.name.value).toBe('down');
+  });
+
   it('on the initial value, constructs the field with the failure shown', () => {
     const field = new Field({ value: 'down', validators: [remoteCheck('sync')] });
 
@@ -285,6 +331,28 @@ describe('a SubmitAction waits for the validation in flight', () => {
       await form.settled();
       expect(codes(form.fields.name)).toEqual(expectedCodes(value));
       expect(form.access).toBe('editable');
+    });
+  });
+});
+
+describe('a RejectAction runs while the validation of the edit is in flight', () => {
+  describe.each(ASYNC_TIMINGS)('validator answers %s', (timing) => {
+    it.each(['bad', 'down'])('puts the record back and drops the verdict on %s', async (value) => {
+      const form = new Group({
+        name: new Field({ value: 'good', validators: [remoteCheck(timing)] }),
+        cancel: new Action({ actions: [new RejectAction((action) => action.parent)] }),
+      });
+      await form.settled();
+      form.fields.name.value = value;
+      expect(form.validating).toBe(true);
+
+      await form.fields.cancel.execute();
+      await form.settled();
+
+      expect(form.fields.name.value).toBe('good');
+      expect(codes(form.fields.name)).toEqual([]);
+      expect(form.valid).toBe(true);
+      expect(form.isChanged).toBe(false);
     });
   });
 });
@@ -364,6 +432,18 @@ describe('a SubmitAction handler answers', () => {
       expect(handler).toHaveBeenCalledTimes(2);
     });
 
+    it('is awaited by settled(), which resolves once the saved record is bound', async () => {
+      const { form, save } = saveForm(timing, 'ok');
+
+      const running = save.execute();
+      await form.settled();
+
+      expect(form.pending).toBe(false);
+      expect(form.fields.name.value).toBe('Saved');
+      expect(form.access).toBe('editable');
+      await running;
+    });
+
     it('runs through confirm(), and reject() puts the saved record back', async () => {
       const { form } = saveForm(timing, 'ok');
 
@@ -375,7 +455,7 @@ describe('a SubmitAction handler answers', () => {
       expect(form.isChanged).toBe(false);
     });
 
-    describe.each(ASYNC_TIMINGS)('and the validator revalidating the saved record answers %s', (validatorTiming) => {
+    describe.each(TIMINGS)('and the validator revalidating the saved record answers %s', (validatorTiming) => {
       it.each(['good', 'bad', 'down'])('shows the verdict on the saved %s', async (saved) => {
         const handler = vi.fn(() => answer(timing, () => ({ name: saved })));
         const form = new Group({
