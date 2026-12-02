@@ -105,6 +105,8 @@ export default defineConfig({
       exclude: [
         '**/index.ts',
         'src/tests/**',
+        'src/test-setup.ts',
+        'src/test-utils/**',
       ],
     },
     server: {
@@ -114,5 +116,6 @@ export default defineConfig({
     },
     globals: true,
     environment: 'jsdom',
+    setupFiles: ['src/test-setup.ts'],
   },
 });
