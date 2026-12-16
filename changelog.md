@@ -5,6 +5,23 @@ All notable changes to `@dynamicforms/vue-forms` will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0-alpha.8] - 2026-12-16
+
+### Added
+
+- `SubmitOptions.invalid`, `'touch'` (the default) or `'disable'`: what an invalid target does to a `SubmitAction`.
+  `'disable'` keeps the action not executable while the target is invalid.
+
+### Changed
+
+- A `SubmitAction` keeps its action executable while the target is invalid or validates; `canExecute()` is false
+  only while an action at or below the target is `busy`. `execute()` sets `target.touched = true` before it waits for
+  the validation and checks `valid`, so the errors the touch removes (rule `removeOn` `'edit'`, value changed) do not
+  refuse the submit. On an invalid target every element below it shows its errors, and `execute()` resolves with a
+  `SubmitRefusedException` whose `reason` is `'invalid'` without calling the handler. A button bound to `executable`
+  and `Container.confirm()` therefore run the submit on an invalid form and during a validation. The previous
+  behaviour is `new SubmitAction(target, handler, { invalid: 'disable' })`.
+
 ## [3.0.0-alpha.7] - 2026-12-03
 
 ### Changed

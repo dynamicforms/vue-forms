@@ -116,9 +116,10 @@ const form = new Group({
 });
 
 form.value;                  // { name: 'John' }: actions send nothing
-form.fields.save.executable; // false while the form is invalid or a submit is running
+form.fields.save.executable; // false while a validation or a submit is running
 
-// waits for validation, sends a valid form and rebinds the form to the result
+// waits for validation, sends a valid form and rebinds the form to the result;
+// an invalid form is touched, so every field shows its errors, and refused
 const result = await form.confirm();
 if (result instanceof CommandException) {
   // the submit was refused or failed

@@ -33,6 +33,7 @@ import {
   Statement,
   SubmitAction,
   SubmitFailedException,
+  SubmitRefusedException,
   transaction,
   ValidationError,
   Validators,
@@ -131,7 +132,6 @@ describe('Cookbook: loading, submitting and resetting', () => {
       }),
     });
 
-    expect(form.fields.actions.fields.save.executable).toBe(false);
     form.fields.name.value = 'Ada';
     expect(form.fields.actions.fields.save.executable).toBe(true);
     expect(form.value).toEqual({ name: 'Ada' });
@@ -153,32 +153,34 @@ describe('Cookbook: loading, submitting and resetting', () => {
   });
 
   it('shows every error once the user tries to submit an invalid form', async () => {
+    const saved: unknown[] = [];
+    const api = { save: async (value: unknown) => (saved.push(value), value as any) };
     const form = new Group({
       email: required(''),
       lines: new List(new Group({ sku: required('') }), { value: [{ sku: '' }] }),
+      save: new Action({
+        value: { label: 'Save', defaultConfirm: true },
+        actions: [
+          new SubmitAction(
+            (action) => action.parent,
+            (value) => api.save(value),
+          ),
+        ],
+      }),
     });
-    const saved: unknown[] = [];
-    const api = { save: async (value: unknown) => (saved.push(value), value as any) };
-
-    async function submit() {
-      await form.settled();
-      if (!form.valid) {
-        form.touched = true;
-        return;
-      }
-      form.rebind(await api.save(form.value));
-    }
 
     expect(form.fields.email.touched).toBe(false);
-    await submit();
+    expect(form.fields.save.executable).toBe(true);
+    const refused = await form.confirm();
 
+    expect(refused).toBeInstanceOf(SubmitRefusedException);
     expect(saved).toEqual([]);
     expect(form.fields.email.touched).toBe(true);
     expect(form.fields.lines.get(0)!.fields.sku.touched).toBe(true);
 
     form.fields.email.value = 'ada@example.com';
     form.fields.lines.get(0)!.fields.sku.value = 'm-1';
-    await submit();
+    await form.confirm();
     expect(saved).toHaveLength(1);
     expect(form.fields.email.touched).toBe(false);
   });

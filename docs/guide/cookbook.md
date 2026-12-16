@@ -92,7 +92,8 @@ waits until `validating` is `false` instead of awaiting `settled()`, it refuses 
 and it rebinds the form only where the handler's result is not `undefined`. It resolves with
 `{ action, sent, received }`, or with a `CommandException` where nothing was saved: a `SubmitFailedException` where
 the handler failed, a `SubmitRefusedException` where the submit was refused before the handler ran. `executable` is
-`false` while the form is invalid, a validation is running or the submit is running. It makes the form `'readonly'`
+`false` while a validation is running or the submit is running; a submit of an invalid form sets `touched` on it
+and is refused (see the next recipe). It makes the form `'readonly'`
 while the handler runs, as `submit()` above does, unless its `lock` option is `false`; the submit is an
 `Action.execute()` run, so [`form.busy`](/api/container#prop-busy) is `true` meanwhile, for a form that is drawn
 differently while it submits. `form.confirm()` and `form.reject()` find the two actions by their targets, so a dialog binds
@@ -103,27 +104,33 @@ Enter and Escape to them. The bar of actions sends nothing, so `form.value` is `
 You want the errors of the fields the user has not visited yet to appear when the user tries to submit.
 
 ```typescript
-async function submit() {
-  await form.settled();
-  if (!form.valid) {
-    form.touched = true;
-    return;
-  }
-  form.rebind(await api.save(form.value));
-}
+const form = new Group({
+  email: new Field({ value: '', validators: [new Validators.Required()] }),
+  lines: new List(new Group({ sku: new Field({ value: '', validators: [new Validators.Required()] }) })),
+  save: new Action({
+    value: { label: 'Save', defaultConfirm: true },
+    actions: [new SubmitAction((action) => action.parent, (value) => api.save(value))],
+  }),
+});
 ```
 
 ```vue
 <input v-model="form.fields.email.value" @blur="form.fields.email.touched = true" />
 <p v-if="form.fields.email.touched">{{ form.fields.email.errors[0]?.detail }}</p>
-<button :disabled="form.pending" @click="submit">Save</button>
+<button :disabled="!form.fields.save.executable" @click="form.confirm()">Save</button>
 ```
 
 Validators run from the moment a field is built, so the template shows a field's errors only once the field is
-[`touched`](/api/field-base#prop-touched). Assigning `touched` on a [container](/api/container#prop-touched) assigns
-every element below it, the rows of a list included, so one assignment shows every error. `rebind()` resets
-`touched` to `false`. With a [`SubmitAction`](/api/action#submitaction-target-handler-options), the same assignment
-goes where the submit resolves with a `SubmitRefusedException` whose `reason` is `'invalid'`.
+[`touched`](/api/field-base#prop-touched). The [`SubmitAction`](/api/action#submitaction-target-handler-options)
+keeps Save executable on an invalid form; a click sets `touched` on the form and resolves with a
+`SubmitRefusedException` whose `reason` is `'invalid'` without calling the handler. Assigning `touched` on a
+[container](/api/container#prop-touched) assigns every element below it, the rows of a list included, so every error
+appears. The click sets `touched` on a valid form as well. A successful submit resets it to `false` only where the
+handler returns a value other than `undefined` and the `rebind` option is not `false`: the `SubmitAction` then calls
+`rebind()`. Otherwise the application assigns `form.touched = false` after the submit resolves with a `SubmitResult`.
+The option `invalid: 'disable'` keeps Save
+disabled while the form is invalid instead. A submit function of the application's own does the same with
+`form.touched = true` where `form.valid` is `false` after `await form.settled()`.
 
 ## Showing errors the server returned
 

@@ -104,13 +104,15 @@ describe('an asynchronous validator answers', () => {
       form.fields.name.value = value;
       expect(form.fields.name.validating).toBe(true);
       expect(form.pending).toBe(true);
-      expect(form.fields.save.executable).toBe(false);
+      // the submit waits for the validation, so the validation does not disable it
+      expect(form.fields.save.executable).toBe(true);
       await form.settled();
 
       expect(codes(form.fields.name)).toEqual(expectedCodes(value));
       expect(form.valid).toBe(value === 'good');
       expect(form.pending).toBe(false);
-      expect(form.fields.save.executable).toBe(value === 'good');
+      // an invalid form keeps the submit executable: the submit touches it and is refused
+      expect(form.fields.save.executable).toBe(true);
     });
 
     it.each(['good', 'bad', 'down'])('shows the verdict on the initial value %s', async (value) => {
@@ -308,7 +310,9 @@ describe('a validator answers with a thenable that is not a Promise', () => {
 
 describe('a SubmitAction waits for the validation in flight', () => {
   describe.each(ASYNC_TIMINGS)('validator answers %s', (timing) => {
-    it.each(['good', 'bad', 'down'])('submits %s only where the verdict accepts it', async (value) => {
+    it.each(
+      (['execute', 'confirm'] as const).flatMap((entry) => ['good', 'bad', 'down'].map((value) => [entry, value])),
+    )('through %s(), submits %s only where the verdict accepts it', async (entry, value) => {
       const handler = vi.fn((sent: unknown) => sent);
       const form = new Group({
         name: new Field({ value: 'initial', validators: [remoteCheck(timing)] }),
@@ -317,7 +321,10 @@ describe('a SubmitAction waits for the validation in flight', () => {
       await form.settled();
 
       form.fields.name.value = value;
-      const result = await form.fields.save.execute();
+      // Enter right after typing: confirm() runs the submit while the validation is in flight
+      const running = entry === 'execute' ? form.fields.save.execute() : form.confirm();
+      expect(running).toBeInstanceOf(Promise);
+      const result = await running;
 
       if (value === 'good') {
         expect(handler).toHaveBeenCalledWith({ name: 'good' }, form);
@@ -326,11 +333,33 @@ describe('a SubmitAction waits for the validation in flight', () => {
         expect(handler).not.toHaveBeenCalled();
         expect(result).toBeInstanceOf(SubmitRefusedException);
         expect((result as SubmitRefusedException).reason).toBe('invalid');
+        expect(form.fields.name.touched).toBe(true);
       }
       // the rebind to the saved record revalidates it
       await form.settled();
       expect(codes(form.fields.name)).toEqual(expectedCodes(value));
       expect(form.access).toBe('editable');
+    });
+  });
+});
+
+describe('a SubmitAction on a field whose server error the user has corrected without leaving it', () => {
+  describe.each(ASYNC_TIMINGS)('validator answers %s', (timing) => {
+    it('submits on the first confirm()', async () => {
+      const handler = vi.fn((sent: unknown) => sent);
+      const form = new Group({
+        name: new Field({ value: 'initial', validators: [remoteCheck(timing)] }),
+        save: new Action({ actions: [new SubmitAction((action) => action.parent, handler)] }),
+      });
+      await form.settled();
+      form.fields.name.errors = [new ValidationError('app.taken', {}, 'taken', 'server')];
+      expect(form.valid).toBe(false);
+
+      form.fields.name.value = 'good';
+      const result = await form.confirm();
+
+      expect(handler).toHaveBeenCalledWith({ name: 'good' }, form);
+      expect(result).toMatchObject({ sent: { name: 'good' } });
     });
   });
 });

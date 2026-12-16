@@ -15,16 +15,19 @@ and `reject()`.
   `form.value` is `{ name, email }`, and the template renders the bar with one `v-for` over its fields, from each
   action's `label`, `icon`, `executable` and `busy`.
 - **`executable`.** A button is disabled while its action is not executable. `SubmitAction` makes Submit executable
-  while the form is valid and not `pending`, so Submit is disabled while a field is invalid and while the submit
-  runs. Cancel is executable whatever the form's validity.
+  while no action below the form runs, so Submit is disabled while the submit runs. A validation in progress
+  leaves it enabled: the submit waits for the validation to finish. Cancel is
+  executable whatever the form's validity.
+- **Errors on submit.** A field shows its errors once it is `touched`: the field writes `touched = true` when it
+  loses focus. Submit on an invalid form, by the button or by Enter, sets `touched` on the form, so every field
+  shows its errors, and resolves with a `SubmitRefusedException` with the reason `'invalid'`.
 - **Enter and Escape.** The form's `keydown` handlers call `form.confirm()` and `form.reject()`. Each finds the
   action whose `SubmitAction` or `RejectAction` targets the form and executes it if it is executable;
   `confirm()` returns `undefined` where it executes nothing.
 - **Outcomes.** A submit resolves with a `SubmitResult` (`sent` and `received`), a `SubmitFailedException` where
   the handler failed, or a `SubmitRefusedException` where the submit was refused before the handler ran. The log
-  shows each. A refusal does not occur through the buttons or Enter, which run only an executable action;
-  "Call submit.execute() directly" bypasses that check: on an invalid form it is refused with the reason
-  `'invalid'`, and a second call during a run with the reason `'running'`.
+  shows each. The buttons and Enter run only an executable action; "Call submit.execute() directly" bypasses that
+  check, so a second call during a run is refused with the reason `'running'`.
 - **A server error on a field.** The handler waits 1.2 seconds, as a request would. For an `@example.com` address it
   writes a [`ValidationError`](/api/validators#validationerror) with the origin `'server'` to the email field and
   throws, so the submit ends with a `SubmitFailedException` and the field shows the error. The default rule of
@@ -49,7 +52,8 @@ the element a form's commands (submit, cancel, delete) are attached to, and its 
 
 What an action does is form behaviour, and the library implements it: `execute()` runs the `ExecuteAction` chain,
 `busy` counts the runs that have not settled, `executable` combines access, visibility, `busy` and each handler's
-`canExecute()`, `SubmitAction` waits for validation, refuses an invalid form and rebinds the form to the result, and
+`canExecute()`, `SubmitAction` waits for validation, touches and refuses an invalid form and rebinds the form to the
+result, and
 `RejectAction` puts the form back to its baseline. `confirm()` and `reject()` find these actions by their targets.
 `busy` is form state: whether it renders as a spinner, a disabled button or nothing is up to the application.
 
