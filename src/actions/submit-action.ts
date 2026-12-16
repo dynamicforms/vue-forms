@@ -185,6 +185,8 @@ export class SubmitRefusedException extends CommandException {
  *
  * A promise passed to `keepPending()` that never settles keeps step 2 waiting and the action not executable; the
  * application settles it (an upload timeout). Removing the element with the promise from the target ends the wait.
+ * A promise that rejects ends the wait as well: the field keeps the value it had before the upload, and the submit
+ * sends that value.
  *
  * `canExecute()` is false while a submit runs, by this or another `SubmitAction`, whose target is the target, a
  * container above it or an element below it: two such submits would send and rebind the same values. A validation

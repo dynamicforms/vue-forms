@@ -205,6 +205,11 @@ Step 2 waits for a promise passed to `keepPending()` until it settles. A promise
 waiting and its action not executable, and nothing reports it; the application settles every such promise, for example
 with a timeout on the upload. Removing the element with the promise from the target ends the wait.
 
+A promise that rejects ends the wait as a fulfilled one does. A submit started during an upload whose promise rejects
+sends the target without the new value: the field keeps the value it had before the upload, and step 3 refuses the
+submit only where that value is invalid. A rendering layer that shows the failed upload on the field writes an error
+to it before the promise settles, which makes the target invalid.
+
 An `execute()` while a submit runs, by this or another `SubmitAction`, whose target is the target, a container above
 it or an element below it resolves with a `SubmitRefusedException` whose `reason` is `'running'` and does not call
 `handler`, whatever `options.invalid` is; `canExecute()` is `false` meanwhile. Writing a server's field errors to the

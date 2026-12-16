@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that settles as it does. Meanwhile `pending` is true on the element and on every container above it, `settled()`
   waits, and a `SubmitAction` whose target is the element or a container above it waits before it sends the value,
   so a file input that writes the uploaded file's identifier before the promise settles has the identifier in the
-  submitted value. `busy` does not change.
+  submitted value; after a rejected promise the submit sends the value the field had before. `busy` does not change.
 
 ### Changed
 
