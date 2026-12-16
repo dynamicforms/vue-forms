@@ -156,13 +156,14 @@ if (result === undefined) {
 | `handler` | `(value, target) => R \| Promise<R>` | Sends `value` (the target's `value`) and returns what was received |
 | `options.rebind` | `boolean` (`SubmitOptions`) | Default `true`: a result other than `undefined` is written back with `target.rebind(result)`, which makes it the new baseline |
 | `options.lock` | `boolean` (`SubmitOptions`) | Default `true`: an `'editable'` target is `'readonly'` while `handler` runs |
+| `options.invalid` | `'touch' \| 'disable'` (`SubmitOptions`) | Default `'touch'`: the action is executable while the target is invalid, and `execute()` on an invalid target sets `target.touched = true` before it refuses. `'disable'`: the action is not executable while the target is invalid, and `execute()` refuses without touching it |
 
 On `execute()` it:
 
 1. waits until `target.validating` is `false`, so a validation started in the same event is finished. It does not
    await `target.settled()`: the action is `busy` while it runs, so the target is `pending` until it returns;
-2. where `target.valid` is `false`, ends with a `SubmitRefusedException` whose `reason` is `'invalid'`, which
-   `execute()` resolves with;
+2. where `target.valid` is `false`, sets `target.touched = true` unless `options.invalid` is `'disable'`, and ends
+   with a `SubmitRefusedException` whose `reason` is `'invalid'`, which `execute()` resolves with;
 3. removes, from the target and every element below it, the errors whose rule removes them on `'submit'`
    ([`ErrorPolicy`](/api/validators#errorpolicy));
 4. where `target.access` is `'editable'` and `options.lock` is not `false`, sets it to `'readonly'`;
@@ -197,9 +198,13 @@ A second `execute()` while a submit of the same action is running resolves with 
 it writes them to `field.errors` before it throws, as in
 [Showing errors the server returned](/guide/cookbook#showing-errors-the-server-returned).
 
-`canExecute()` is `true` while the target is valid and not `pending`, so `Action.executable` is `false` while the
-form is invalid, a validation is running or the submit itself is running. An error whose rule removes it on
-`'submit'` does not count towards `valid`, so it never keeps the submit that removes it from running.
+`canExecute()` is `true` while the target is not `pending`, so `Action.executable` is `false` while a validation is
+running or the submit itself is running. With the default `options.invalid` `'touch'`, a button bound to
+`executable` stays enabled on an invalid form, and a click or `Container.confirm()` sets `touched` on every element
+below the target, so a rendering layer that shows the errors of touched fields shows every error, including those of
+fields the user has not visited. With `'disable'`, `canExecute()` is also `false` while the target is invalid. An
+error whose rule removes it on `'submit'` does not count towards `valid`, so it never keeps the submit that removes it
+from running.
 
 Every outcome of a submit is the resolved value of `execute()` (and of `Container.confirm()`), of the type
 `SubmitResult<R> | CommandException`:
@@ -208,7 +213,7 @@ Every outcome of a submit is the resolved value of `execute()` (and of `Containe
 | --- | --- |
 | `SubmitResult` | the handler returned; the target is rebound to the result (see `options.rebind`) |
 | `SubmitFailedException` | the handler threw or rejected; `cause` is the error, and the target is not changed |
-| `SubmitRefusedException`, `reason` `'invalid'` | the target is invalid after its validation finished; the handler was not called |
+| `SubmitRefusedException`, `reason` `'invalid'` | the target is invalid after its validation finished; the handler was not called, and the target is `touched` unless `options.invalid` is `'disable'` |
 | `SubmitRefusedException`, `reason` `'running'` | a submit of the same action is running; the handler was not called |
 
 `reason` is of the exported type `SubmitRefusalReason`, `'invalid' | 'running'`.
@@ -223,7 +228,7 @@ type where it awaits the result:
 const result: SubmitResult<Saved> | CommandException = await save.execute();
 if (result instanceof CommandException) {
   if (result instanceof SubmitRefusedException) {
-    if (result.reason === 'invalid') form.touched = true;
+    if (result.reason === 'invalid') focusFirstError(form);
   } else if (result instanceof SubmitFailedException) {
     reportError(result.cause);
   }

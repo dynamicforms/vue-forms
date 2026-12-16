@@ -35,6 +35,13 @@ export interface SubmitOptions {
    * submit. Defaults to true.
    */
   lock?: boolean;
+  /**
+   * What an invalid target does to the action. `'touch'` (the default): the action stays executable, and `execute()`
+   * sets `target.touched = true`, so every element below it shows its errors, and ends with a
+   * `SubmitRefusedException` with `reason` `'invalid'`. `'disable'`: the action is not executable while the target is
+   * invalid, and `execute()` ends with the same exception without touching the target.
+   */
+  invalid?: 'touch' | 'disable';
 }
 
 /** What `execute()` of an action with a `SubmitAction` resolves with after a successful submit. */
@@ -95,8 +102,8 @@ export class SubmitRefusedException extends CommandException {
  *
  * 1. waits until `target.validating` is false, so a validation started in the same event is finished. It does not
  *    await `target.settled()`: the action is `busy` while it runs, so the target is `pending` until it returns;
- * 2. where `target.valid` is false, ends with a `SubmitRefusedException` with `reason` `'invalid'`, which
- *    `execute()` resolves with;
+ * 2. where `target.valid` is false, sets `target.touched = true` unless `invalid` is `'disable'`, and ends with a
+ *    `SubmitRefusedException` with `reason` `'invalid'`, which `execute()` resolves with;
  * 3. removes, from the target and every element below it, the errors whose rule removes them on `'submit'` (see
  *    `ErrorPolicy`);
  * 4. where the target's `access` is `'editable'` and `lock` is not false, sets it to `'readonly'`;
@@ -123,7 +130,7 @@ export class SubmitRefusedException extends CommandException {
  * with the result, so a change written to the target by code while the handler runs is lost and `isChanged` is
  * false afterwards. `busy` and `pending` report the running submit.
  *
- * `canExecute()` is true while the target is valid and not `pending`.
+ * `canExecute()` is true while the target is not `pending`; with `invalid` `'disable'`, also only while it is valid.
  */
 export class SubmitAction<R = any> extends TargetedExecuteAction {
   protected readonly target: CommandTarget;
@@ -141,7 +148,10 @@ export class SubmitAction<R = any> extends TargetedExecuteAction {
         const element = this.targetFor(action);
         if (!element) throw new Error('SubmitAction: the target callback returned no element');
         await validated(element);
-        if (!element.valid) throw new SubmitRefusedException('invalid');
+        if (!element.valid) {
+          if (this.touchesInvalid) element.touched = true;
+          throw new SubmitRefusedException('invalid');
+        }
         element[RemoveErrorsOnSubmit]();
         const sent = element.value;
         let received: R;
@@ -166,10 +176,13 @@ export class SubmitAction<R = any> extends TargetedExecuteAction {
       }
     });
     this.target = target;
+    this.touchesInvalid = options.invalid !== 'disable';
   }
+
+  private readonly touchesInvalid: boolean;
 
   canExecute(action: FieldBase): boolean {
     const element = this.targetFor(action);
-    return element !== undefined && element.valid && !element.pending;
+    return element !== undefined && (this.touchesInvalid || element.valid) && !element.pending;
   }
 }

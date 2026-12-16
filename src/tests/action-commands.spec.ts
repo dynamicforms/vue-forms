@@ -252,22 +252,32 @@ describe('SubmitAction', () => {
     expect(form.isChanged).toBe(true);
   });
 
-  it('refuses an invalid target: resolves with SubmitRefusedException', async () => {
-    const handler = vi.fn();
-    const form = new Group({
-      name: new Field({ value: '', validators: [new Validators.Required()] }),
-      save: new Action({ actions: [new SubmitAction(holder, handler)] }),
-    });
+  it.each([
+    [undefined, true],
+    ['touch', true],
+    ['disable', false],
+  ] as const)(
+    'refuses an invalid target with invalid %s: resolves with SubmitRefusedException, touched %s',
+    async (invalid, touched) => {
+      const handler = vi.fn();
+      const form = new Group({
+        name: new Field({ value: '', validators: [new Validators.Required()] }),
+        note: new Field({ value: '' }),
+        save: new Action({ actions: [new SubmitAction(holder, handler, { invalid })] }),
+      });
 
-    const result = await form.fields.save.execute();
+      const result = await form.fields.save.execute();
 
-    expect(result).toBeInstanceOf(SubmitRefusedException);
-    expect((result as SubmitRefusedException).reason).toBe('invalid');
-    // a refusal and a failure share CommandException, and a refusal is not a failure of the handler
-    expect(result).toBeInstanceOf(CommandException);
-    expect(result).not.toBeInstanceOf(SubmitFailedException);
-    expect(handler).not.toHaveBeenCalled();
-  });
+      expect(result).toBeInstanceOf(SubmitRefusedException);
+      expect((result as SubmitRefusedException).reason).toBe('invalid');
+      // a refusal and a failure share CommandException, and a refusal is not a failure of the handler
+      expect(result).toBeInstanceOf(CommandException);
+      expect(result).not.toBeInstanceOf(SubmitFailedException);
+      expect(handler).not.toHaveBeenCalled();
+      expect(form.fields.name.touched).toBe(touched);
+      expect(form.fields.note.touched).toBe(touched);
+    },
+  );
 
   it('waits for a validation in progress before it reads validity', async () => {
     let settle: (errors: null) => void = () => null;
@@ -331,20 +341,27 @@ describe('SubmitAction', () => {
     expect(handler).toHaveBeenCalledWith({ city: 'Kranj' }, address);
   });
 
-  it('makes the action executable only while the target is valid and not pending', () => {
-    const form = new Group({
-      name: new Field({ value: '', validators: [new Validators.Required()] }),
-      save: new Action({ actions: [new SubmitAction(holder, () => undefined)] }),
-    });
+  it.each([
+    [undefined, true],
+    ['touch', true],
+    ['disable', false],
+  ] as const)(
+    'with invalid %s, is executable on an invalid target: %s, and never while it is pending',
+    (invalid, whileInvalid) => {
+      const form = new Group({
+        name: new Field({ value: '', validators: [new Validators.Required()] }),
+        save: new Action({ actions: [new SubmitAction(holder, () => undefined, { invalid })] }),
+      });
 
-    expect(form.fields.save.executable).toBe(false);
-    form.fields.name.value = 'x';
-    expect(form.fields.save.executable).toBe(true);
-    beginValidating(form.fields.name);
-    expect(form.fields.save.executable).toBe(false);
-    endValidating(form.fields.name);
-    expect(form.fields.save.executable).toBe(true);
-  });
+      expect(form.fields.save.executable).toBe(whileInvalid);
+      form.fields.name.value = 'x';
+      expect(form.fields.save.executable).toBe(true);
+      beginValidating(form.fields.name);
+      expect(form.fields.save.executable).toBe(false);
+      endValidating(form.fields.name);
+      expect(form.fields.save.executable).toBe(true);
+    },
+  );
 
   it('is not executable where the target callback returns no element', () => {
     expect(new Action({ actions: [new SubmitAction(holder, () => undefined)] }).executable).toBe(false);

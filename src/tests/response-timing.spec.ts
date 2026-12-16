@@ -110,7 +110,8 @@ describe('an asynchronous validator answers', () => {
       expect(codes(form.fields.name)).toEqual(expectedCodes(value));
       expect(form.valid).toBe(value === 'good');
       expect(form.pending).toBe(false);
-      expect(form.fields.save.executable).toBe(value === 'good');
+      // an invalid form keeps the submit executable: the submit touches it and is refused
+      expect(form.fields.save.executable).toBe(true);
     });
 
     it.each(['good', 'bad', 'down'])('shows the verdict on the initial value %s', async (value) => {

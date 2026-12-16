@@ -154,9 +154,9 @@ const run = (action: Action) => settle(action.execute());
 const confirm = () => settle(form.confirm());
 const reject = () => settle(form.reject());
 
-// Vuetify's error-messages prop takes strings; the demo shows each error's English detail
+// Vuetify's error-messages prop takes strings; the demo shows each error's English detail once the field is touched
 function getErrorMessages(field: FieldBase) {
-  return field.errors.map((error) => error.detail);
+  return field.touched ? field.errors.map((error) => error.detail) : [];
 }
 </script>
 
