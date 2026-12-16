@@ -20,6 +20,7 @@ import {
   type ElementSlots,
   ErrorPoliciesChanged,
   NoErrorsBaseline,
+  PendingPromises,
   RemoveErrorsOnSubmit,
 } from './element-state';
 import { AbortEventHandlingException, type Extras, IBindParams, type IFieldParams } from './field.interface';
@@ -361,16 +362,18 @@ export abstract class FieldBase<T = any, X extends object = Extras> {
    * Restores a captured state. It writes through the tracked view, so an effect that ran on the state the
    * transaction produced runs again on the restored state, for the slots that differ.
    *
-   * The two validation counters are not restored: they count runs in flight. A rollback cancels the asynchronous
-   * runs the transaction started, and each cancelled run ends its count when its promise settles; restored counts
-   * would not match the endValidating calls still to come.
+   * The two validation counters and the count of promises passed to `keepPending()` are not restored: they count
+   * runs in flight. A rollback cancels the asynchronous validation runs the transaction started, and each cancelled
+   * run ends its count when its promise settles; a kept promise is not cancelled and ends its count when it settles.
+   * Restored counts would not match the ends still to come. The counters are left out of the assignment, so a
+   * synchronous watcher does not see them change.
    */
   protected [TxRestore](snapshot: TxSnapshot): void {
-    const validating = this.#raw.validatingCount;
-    const validatingChildren = this.#raw.validatingChildren;
-    Object.assign(this.#state, snapshot);
-    this.#state.validatingCount = validating;
-    this.#state.validatingChildren = validatingChildren;
+    const restored: Partial<ElementSlots<T>> = { ...(snapshot as ElementSlots<T>) };
+    delete restored.validatingCount;
+    delete restored.validatingChildren;
+    delete restored.pendingPromiseCount;
+    Object.assign(this.#state, restored);
   }
 
   /**
@@ -410,28 +413,58 @@ export abstract class FieldBase<T = any, X extends object = Extras> {
   protected childValidatingChanged(started: boolean): void {}
 
   /**
-   * True while an `Action.execute()` at or below this element has not settled. On an `Action` it covers its own
-   * runs, on a container the actions below it; on any other element it is false.
+   * Keeps this element `pending` until `promise` settles, and returns a promise that settles as `promise` does, with
+   * its value or its error. Meanwhile `pending` is true on this element and on every container above it, `settled()`
+   * waits, and a `SubmitAction` whose target is this element or a container above it waits before it sends the value.
+   * `busy` does not change.
    *
-   * It does not include validation; `pending` covers both.
+   * The count ends after `promise` settles, after the reactions `promise` already had then. An asynchronous result
+   * that belongs in the form is written inside `promise` (`keepPending(upload(file).then((id) => (field.value =
+   * id)))`), so it is in the form when `settled()` resolves. A rejected `promise` ends the count as a fulfilled one
+   * does; the returned promise rejects with its error, which the caller handles.
+   *
+   * Each call is counted on its own. A value write, `rebind()`, a transaction rollback or removing the element from
+   * its container does not end the count; a removed element no longer makes its former container `pending`.
+   * `promise` must not await a `SubmitAction` of this element or of a container above it: the submit waits for
+   * `promise`.
+   */
+  keepPending<P>(promise: PromiseLike<P>): Promise<P> {
+    this.#state.pendingPromiseCount++;
+    return Promise.resolve(promise).finally(() => {
+      this.#state.pendingPromiseCount--;
+    });
+  }
+
+  /** True while a promise passed to `keepPending()` on this element or on any element below it has not settled. */
+  get [PendingPromises](): boolean {
+    return this.#state.pendingPromiseCount > 0;
+  }
+
+  /**
+   * True while an `Action.execute()` at or below this element has not settled. On an `Action` it covers its own
+   * runs, on a container the actions below it; on any other element it is false. See `pending`.
    */
   get busy(): boolean {
     return false;
   }
 
   /**
-   * True while an asynchronous validation or an `Action.execute()` at or below this element has not settled:
-   * `validating || busy`. It is reactive, so a template binds a submit button to it. `settled()` resolves when it
-   * turns false.
+   * True while anything at or below this element has not settled. The three states an element reports:
+   *
+   * - `validating`: an asynchronous validation is running;
+   * - `busy`: an `Action.execute()` is running;
+   * - `pending`: `validating`, `busy`, or a promise passed to `keepPending()` has not settled.
+   *
+   * It is reactive. `settled()` resolves when it turns false.
    */
   get pending(): boolean {
-    return this.validating || this.busy;
+    return this.validating || this.busy || this[PendingPromises];
   }
 
   /**
-   * Resolves when nothing at or below this element is running: no asynchronous validation and no unsettled
-   * `Action.execute()`, which is when `pending` is false. If nothing is running, the returned promise is already
-   * resolved.
+   * Resolves when `pending` is false: no asynchronous validation, no unsettled `Action.execute()` and no unsettled
+   * promise passed to `keepPending()` at or below this element. If nothing is running, the returned promise is
+   * already resolved.
    *
    * It covers only the moment it resolves: work started later makes the element run again, so a caller that needs
    * a settled tree reads what it needs immediately after the await.

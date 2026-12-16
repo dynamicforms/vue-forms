@@ -1,6 +1,6 @@
-import { watch } from 'vue';
+import { ref, type Ref, watch } from 'vue';
 
-import { RemoveErrorsOnSubmit } from '../element-state';
+import { PendingPromises, RemoveErrorsOnSubmit } from '../element-state';
 import type { FieldBase } from '../field-base';
 import { AbortEventHandlingException } from '../field.interface';
 
@@ -36,13 +36,14 @@ export interface SubmitOptions {
    */
   lock?: boolean;
   /**
-   * What an invalid target does to the action. `'touch'` (the default): the action stays executable, also while the
-   * target validates, and `execute()` sets `target.touched = true`, so every element below it shows its errors; on
-   * an invalid target it ends with a `SubmitRefusedException` with `reason` `'invalid'`. The errors of an element the
-   * user cannot see or edit (`visibility` other than `'full'`, `access` `'readonly'`) still make the target invalid,
-   * and the touch shows no error the user can act on there. `'disable'`:
-   * the action is not executable while the target is invalid or `pending`, and `execute()` ends with the same
-   * exception without touching the target.
+   * What an invalid or `pending` target does to the action. `'touch'` (the default): the action is not executable
+   * only while a submit of the target is running. An invalid target, a validation and a promise passed to
+   * `keepPending()` do not disable it: `execute()` sets `target.touched = true`, so every element below it shows its
+   * errors, waits for the validation and the promises, and on an invalid target ends with a `SubmitRefusedException`
+   * with `reason` `'invalid'`. The errors of an element the user cannot see or edit (`visibility` other than
+   * `'full'`, `access` `'readonly'`) still make the target invalid, and the touch shows no error the user can act on
+   * there. `'disable'`: the action is not executable while the target is invalid or `pending`, and `execute()` ends
+   * with the same exception without touching the target.
    */
   invalid?: 'touch' | 'disable';
 }
@@ -57,14 +58,30 @@ export interface SubmitResult<R = any> {
   received: R;
 }
 
-/** Resolves when `element.validating` is false. */
+/** The number of running submits per target, created on first access, so `canExecute()` re-renders a button. */
+const submitCounters = new WeakMap<FieldBase, Ref<number>>();
+
+function submits(target: FieldBase): Ref<number> {
+  let count = submitCounters.get(target);
+  if (!count) {
+    count = ref(0);
+    submitCounters.set(target, count);
+  }
+  return count;
+}
+
+/**
+ * Resolves when `element.validating` is false and no promise passed to `keepPending()` at or below it is unsettled.
+ * The actions running below it are not waited for: the submitting action is one of them.
+ */
 function validated(element: FieldBase): Promise<void> {
-  if (!element.validating) return Promise.resolve();
+  const running = () => element.validating || element[PendingPromises];
+  if (!running()) return Promise.resolve();
   return new Promise((resolve) => {
     const stop = watch(
-      () => element.validating,
-      (validating) => {
-        if (validating) return;
+      running,
+      (still) => {
+        if (still) return;
         stop();
         resolve();
       },
@@ -105,9 +122,10 @@ export class SubmitRefusedException extends CommandException {
  *
  * 1. sets `target.touched = true` unless `invalid` is `'disable'`, which concludes the edit in progress: the errors
  *    whose rule removes them on `'edit'` are removed where the value has changed since they were written;
- * 2. waits until `target.validating` is false, so a validation started before or in the same event is finished. It
- *    does not await `target.settled()`: the action is `busy` while it runs, so the target is `pending` until it
- *    returns;
+ * 2. waits until `target.validating` is false and no promise passed to `keepPending()` at or below the target is
+ *    unsettled, so a validation started before or in the same event is finished and an upload in progress has
+ *    written its result. It does not await `target.settled()`: the action is `busy` while it runs, so the target is
+ *    `pending` until it returns;
  * 3. where `target.valid` is false, ends with a `SubmitRefusedException` with `reason` `'invalid'`, which
  *    `execute()` resolves with;
  * 4. removes, from the target and every element below it, the errors whose rule removes them on `'submit'` (see
@@ -136,9 +154,9 @@ export class SubmitRefusedException extends CommandException {
  * with the result, so a change written to the target by code while the handler runs is lost and `isChanged` is
  * false afterwards. `busy` and `pending` report the running submit.
  *
- * `canExecute()` is true while nothing at or below the target is `busy`: a validation in progress does not block it,
- * because step 2 waits for it. With `invalid` `'disable'`, it is true only while the target is valid and not
- * `pending`.
+ * `canExecute()` is false while a submit of the target, by this or another `SubmitAction`, is running; a validation
+ * or a promise passed to `keepPending()` does not make it false, because step 2 waits for them. With `invalid`
+ * `'disable'`, it is true only while the target is valid and not `pending`.
  */
 export class SubmitAction<R = any> extends TargetedExecuteAction {
   protected readonly target: CommandTarget;
@@ -152,9 +170,12 @@ export class SubmitAction<R = any> extends TargetedExecuteAction {
       const run = this.state(action, () => ({ running: false }));
       if (run.running) throw new SubmitRefusedException('running');
       run.running = true;
+      let submitting: Ref<number> | undefined;
       try {
         const element = this.targetFor(action);
         if (!element) throw new Error('SubmitAction: the target callback returned no element');
+        submitting = submits(element);
+        submitting.value++;
         // touching first concludes the edit, which removes the errors whose rule removes them on 'edit'
         if (this.touchesInvalid) element.touched = true;
         await validated(element);
@@ -180,6 +201,7 @@ export class SubmitAction<R = any> extends TargetedExecuteAction {
         return { action, sent, received };
       } finally {
         run.running = false;
+        if (submitting) submitting.value--;
       }
     });
     this.target = target;
@@ -191,6 +213,6 @@ export class SubmitAction<R = any> extends TargetedExecuteAction {
   canExecute(action: FieldBase): boolean {
     const element = this.targetFor(action);
     if (element === undefined) return false;
-    return this.touchesInvalid ? !element.busy : element.valid && !element.pending;
+    return this.touchesInvalid ? submits(element).value === 0 : element.valid && !element.pending;
   }
 }

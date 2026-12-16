@@ -55,8 +55,9 @@ async function submit() {
 <button :disabled="!form.valid || form.pending || !form.enabled" @click="submit">Save</button>
 ```
 
-[`settled()`](/api/field-base#settled-promise-void) resolves once no validation and no `Action.execute()` is running
-at or below the form; a click can start a validation in the same event, when the blur of an input commits its value.
+[`settled()`](/api/field-base#settled-promise-void) resolves once no validation, no `Action.execute()` and no [upload
+passed to `keepPending()`](#uploads-that-the-form-waits-for) is running at or below the form; a click can start a
+validation in the same event, when the blur of an input commits its value.
 [`form.value`](/api/container#reading-the-values) is the payload: `'disabled'` members are left out and
 `'disabled-null'` ones are `null`. `rebind(saved)` makes what the server stored the new baseline, so `isChanged` is
 `false` again. It also replaces what the form holds, so an edit made while the request runs would be lost:
@@ -88,16 +89,57 @@ const form = new Group({
 ```
 
 [`SubmitAction`](/api/action#submitaction-target-handler-options) differs from `submit()` above in three points: it
-waits until `validating` is `false` instead of awaiting `settled()`, it refuses a second run while one is running,
-and it rebinds the form only where the handler's result is not `undefined`. It resolves with
-`{ action, sent, received }`, or with a `CommandException` where nothing was saved: a `SubmitFailedException` where
-the handler failed, a `SubmitRefusedException` where the submit was refused before the handler ran. `executable` is
-`false` while a validation is running or the submit is running; a submit of an invalid form sets `touched` on it
-and is refused (see the next recipe). It makes the form `'readonly'`
-while the handler runs, as `submit()` above does, unless its `lock` option is `false`; the submit is an
+waits until `validating` is `false` and no promise passed to `keepPending()` is unsettled instead of awaiting
+`settled()`, it refuses a second run while one is running, and it rebinds the form only where the handler's result is
+not `undefined`. It resolves with `{ action, sent, received }`, or with a `CommandException` where nothing was saved: a
+`SubmitFailedException` where the handler failed, a `SubmitRefusedException` where the submit was refused before the
+handler ran. `executable` is `false` only while the submit is running; a submit started during a validation or an upload
+waits for it; a submit of an invalid form sets `touched` on it and is refused (see the next recipe). It makes the form
+`'readonly'` while the handler runs, as `submit()` above does, unless its `lock` option is `false`; the submit is an
 `Action.execute()` run, so [`form.busy`](/api/container#prop-busy) is `true` meanwhile, for a form that is drawn
-differently while it submits. `form.confirm()` and `form.reject()` find the two actions by their targets, so a dialog binds
-Enter and Escape to them. The bar of actions sends nothing, so `form.value` is `{ name: … }`.
+differently while it submits. `form.confirm()` and `form.reject()` find the two actions by their targets, so a dialog
+binds Enter and Escape to them. The bar of actions sends nothing, so `form.value` is `{ name: … }`.
+
+## Uploads that the form waits for
+
+You want a file input that uploads the file as soon as it is picked and writes the identifier the server returns into
+the field, and a save that waits for the upload instead of sending the form without the file.
+
+```typescript
+let dropPrevious = () => {};
+
+function pick(file: File) {
+  dropPrevious();
+  let dropped = false;
+  const kept = new Promise<void>((resolve) => {
+    dropPrevious = () => {
+      dropped = true;
+      resolve();
+    };
+    api.upload(file).then(
+      (id) => {
+        if (dropped) return void api.delete(id);
+        form.fields.logo.value = id;
+        resolve();
+      },
+      (error) => {
+        if (!dropped) showUploadError(error);
+        resolve();
+      },
+    );
+  });
+  void form.fields.logo.keepPending(kept);
+}
+```
+
+[`keepPending()`](/api/field-base#keeppending-promise-promise-p) makes the field and every container above it
+[`pending`](/api/field-base#prop-pending) until `kept` settles: `settled()` waits for it, and a `SubmitAction` on the
+form waits for it before it sends `form.value`. The save button stays enabled, so a click or Enter during the upload
+starts the submit, which sends the form once the identifier is written. The identifier is written before `kept`
+resolves, so it is in `form.value` when the wait ends. A newer pick drops the upload in progress: `kept` resolves at
+once, so the form no longer waits for it, and the identifier it returns later is deleted. A failed upload resolves
+`kept` and leaves the field as it was. `@dynamicforms/vuetify-inputs` `df-file` and `df-image` keep the bound control
+pending during their uploads this way, and also drop an upload when the input is unmounted.
 
 ## Showing every error when the user submits an invalid form
 

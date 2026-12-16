@@ -9,18 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `SubmitOptions.invalid`, `'touch'` (the default) or `'disable'`: what an invalid target does to a `SubmitAction`.
-  `'disable'` keeps the action not executable while the target is invalid.
+- `SubmitOptions.invalid`, `'touch'` (the default) or `'disable'`: what an invalid or `pending` target does to a
+  `SubmitAction`. `'disable'` keeps the action not executable while the target is invalid or `pending`.
+- `keepPending(promise)` on every element keeps the element `pending` until the promise settles and returns a promise
+  that settles as it does. Meanwhile `pending` is true on the element and on every container above it, `settled()`
+  waits, and a `SubmitAction` whose target is the element or a container above it waits before it sends the value,
+  so a file input that writes the uploaded file's identifier before the promise settles has the identifier in the
+  submitted value. `busy` does not change.
 
 ### Changed
 
-- A `SubmitAction` keeps its action executable while the target is invalid or validates; `canExecute()` is false
-  only while an action at or below the target is `busy`. `execute()` sets `target.touched = true` before it waits for
-  the validation and checks `valid`, so the errors the touch removes (rule `removeOn` `'edit'`, value changed) do not
-  refuse the submit. On an invalid target every element below it shows its errors, and `execute()` resolves with a
-  `SubmitRefusedException` whose `reason` is `'invalid'` without calling the handler. A button bound to `executable`
-  and `Container.confirm()` therefore run the submit on an invalid form and during a validation. The previous
-  behaviour is `new SubmitAction(target, handler, { invalid: 'disable' })`.
+- A `SubmitAction` keeps its action executable while the target is invalid, validates or has a promise passed to
+  `keepPending()` unsettled; `canExecute()` is false only while a submit of the target is running. `execute()` sets
+  `target.touched = true`, waits for the validation and the promises, and then checks `valid`, so the errors the
+  touch removes (rule `removeOn` `'edit'`, value changed) do not refuse the submit. On an invalid target every
+  element below it shows its errors, and `execute()` resolves with a `SubmitRefusedException` whose `reason` is
+  `'invalid'` without calling the handler. A button bound to `executable` and `Container.confirm()` therefore run the
+  submit on an invalid form, during a validation and during an upload. The previous behaviour is
+  `new SubmitAction(target, handler, { invalid: 'disable' })`.
+- `pending` of every element includes the promises passed to `keepPending()`.
 
 ## [3.0.0-alpha.7] - 2026-12-03
 

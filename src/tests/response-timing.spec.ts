@@ -539,6 +539,156 @@ describe('an action with its own handler answers', () => {
   });
 });
 
+describe('an upload passed to keepPending() answers', () => {
+  const OUTCOMES = ['ok', 'fail'] as const;
+  type Outcome = (typeof OUTCOMES)[number];
+
+  /**
+   * A form with a required logo in a nested group and a list of attachments. `pick` is what a file input does: it
+   * uploads, writes the id into the field and keeps the field pending until then; the upload answers with `timing`
+   * and fails where `outcome` is `'fail'`.
+   */
+  const uploadForm = (timing: Timing, outcome: Outcome, invalid?: 'touch' | 'disable') => {
+    const handler = vi.fn((sent: unknown) => answer(timing, () => sent));
+    const form = new Group({
+      club: new Group({
+        name: new Field({ value: 'Ada' }),
+        logo: new Field<string | null>({ value: null, validators: [new Validators.Required()] }),
+      }),
+      attachments: new List(undefined, { value: [{ file: null }] }),
+      save: new Action({
+        value: { defaultConfirm: true },
+        actions: [new SubmitAction((action) => action.parent, handler, { invalid })],
+      }),
+    });
+    const pick = (field: Field<string | null>, name: string, fails = outcome === 'fail') =>
+      field.keepPending(
+        (
+          answer(timing, () => {
+            if (fails) throw new Error('upload failed');
+            return `id-${name}`;
+          }) as Promise<string>
+        ).then((id) => (field.value = id)),
+      );
+    const logo = form.fields.club.fields.logo as Field<string | null>;
+    const attachment = form.fields.attachments.get(0)!.fields.file as Field<string | null>;
+    return { form, handler, pick, logo, attachment, save: form.fields.save };
+  };
+
+  describe.each(ASYNC_TIMINGS.flatMap((timing) => OUTCOMES.map((outcome) => [timing, outcome] as const)))(
+    '%s, %s',
+    (timing, outcome) => {
+      it('keeps the form pending until the upload ends; settled() resolves with its id in the form', async () => {
+        const { form, pick, logo, attachment } = uploadForm(timing, outcome);
+
+        const uploads = Promise.allSettled([pick(logo, 'logo'), pick(attachment, 'scan')]);
+        expect(form.pending).toBe(true);
+        await form.settled();
+
+        const written = outcome === 'ok';
+        expect(form.value).toMatchObject({
+          club: { logo: written ? 'id-logo' : null },
+          attachments: [{ file: written ? 'id-scan' : null }],
+        });
+        expect(form.pending).toBe(false);
+        expect((await uploads).map((settled) => settled.status)).toEqual(
+          written ? ['fulfilled', 'fulfilled'] : ['rejected', 'rejected'],
+        );
+      });
+
+      it.each(['click', 'Enter'] as const)(
+        'a %s on Save during the upload waits for it, then submits the id or shows the error',
+        async (gesture) => {
+          const { form, handler, pick, logo, save } = uploadForm(timing, outcome);
+
+          const upload = pick(logo, 'logo').catch((error: Error) => error.message);
+          // the upload does not disable Save
+          expect(save.executable).toBe(true);
+          const result = await (gesture === 'click' ? save.execute() : form.confirm());
+
+          if (outcome === 'ok') {
+            expect(handler).toHaveBeenCalledTimes(1);
+            expect(result).toMatchObject({ sent: { club: { name: 'Ada', logo: 'id-logo' } } });
+          } else {
+            expect(await upload).toBe('upload failed');
+            expect(handler).not.toHaveBeenCalled();
+            expect(result).toBeInstanceOf(SubmitRefusedException);
+            expect((result as SubmitRefusedException).reason).toBe('invalid');
+            expect(logo.touched).toBe(true);
+            expect(codes(logo)).toEqual(['vue-forms.required']);
+          }
+          expect(form.access).toBe('editable');
+        },
+      );
+
+      it("with invalid 'disable', disables Save during the upload and enables it on a valid result", async () => {
+        const { form, handler, pick, logo, save } = uploadForm(timing, outcome, 'disable');
+        logo.value = 'id-old';
+
+        const upload = pick(logo, 'logo').catch(() => undefined);
+        expect(save.executable).toBe(false);
+        expect(form.confirm()).toBeUndefined();
+        await upload;
+
+        // a failed upload leaves the previous id, which is valid
+        expect(save.executable).toBe(true);
+        await form.confirm();
+        expect(handler).toHaveBeenCalledWith(
+          expect.objectContaining({ club: { name: 'Ada', logo: outcome === 'ok' ? 'id-logo' : 'id-old' } }),
+          form,
+        );
+      });
+
+      it('waits for every upload of the field, whichever ends first and however it ends', async () => {
+        const { form, pick, logo } = uploadForm(timing, outcome);
+
+        const other = outcome === 'ok' ? 'fail' : 'ok';
+        const first = pick(logo, 'first').catch(() => 'failed');
+        const second = pick(logo, 'second', other === 'fail').catch(() => 'failed');
+        await form.settled();
+
+        expect(form.pending).toBe(false);
+        expect(await Promise.all([first, second])).toEqual(
+          outcome === 'ok' ? ['id-first', 'failed'] : ['failed', 'id-second'],
+        );
+        expect(logo.value).toBe(outcome === 'ok' ? 'id-first' : 'id-second');
+      });
+
+      it('stays pending through a rebind and a rolled-back transaction, and ends with the upload', async () => {
+        const { form, pick, logo } = uploadForm(timing, outcome);
+
+        let upload: Promise<unknown> = Promise.resolve();
+        transaction((tx) => {
+          upload = pick(logo, 'logo').catch(() => undefined);
+          tx.rollback();
+        });
+        form.rebind({ club: { name: 'Grace', logo: null }, attachments: [] });
+        expect(form.pending).toBe(true);
+        await form.settled();
+
+        expect(logo.value).toBe(outcome === 'ok' ? 'id-logo' : null);
+        expect(form.pending).toBe(false);
+        await upload;
+      });
+
+      it('does not keep the form pending once the row with the upload is removed', async () => {
+        const { form, handler, pick, attachment } = uploadForm(timing, outcome);
+        form.fields.club.fields.logo.value = 'id-old';
+
+        const upload = pick(attachment, 'scan').catch(() => undefined);
+        form.fields.attachments.remove(0);
+
+        expect(form.pending).toBe(false);
+        expect(attachment.pending).toBe(true);
+        await form.fields.save.execute();
+        expect(handler).toHaveBeenCalledWith(expect.objectContaining({ attachments: [] }), form);
+        await upload;
+        expect(attachment.pending).toBe(false);
+      });
+    },
+  );
+});
+
 describe('the application loads, saves and rebinds', () => {
   describe.each(TIMINGS)('server answers %s', (timing) => {
     it.each(['ok', 'fail'] as const)(

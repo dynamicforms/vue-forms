@@ -38,8 +38,8 @@ read-only
 <tr class="member-desc"><td colspan="3">
 
 Overrides [`FieldBase.busy`](/api/field-base#prop-busy): `true` while an `Action.execute()` in any child has not
-settled, composed over the children and memoised. Pending validation is reported by `validating`, not `busy`; `pending`
-covers both
+settled, composed over the children and memoised. [`pending`](/api/field-base#prop-pending) defines it next to
+`validating` and the kept promises
 
 </td></tr>
 <tr class="member-head"><td><a id="prop-touched"></a>
@@ -201,12 +201,13 @@ narrowing.
 | [`markRecordIncomplete()`](/api/field-base#markrecordincomplete-void) | Marks that an eager action did not find a second element of a record not yet assembled |
 | [`originalValue`](/api/field-base#prop-originalvalue) | Baseline for `isChanged`; writable |
 | [`parent`](/api/field-base#prop-parent) | Container the element belongs to |
-| [`pending`](/api/field-base#prop-pending) | `validating \|\| busy` |
+| [`pending`](/api/field-base#prop-pending) | `validating`, `busy` or a promise passed to `keepPending()` unsettled |
 | [`rebind(data)`](/api/field-base#rebind-data-this) | Replaces the data the element holds, in place |
 | [`registerAction(action)`](/api/field-base#registeraction-action-this) | Registers an action on the element; returns `this` |
 | [`registerActionBefore(action, before)`](/api/field-base#registeractionbefore-action-before-this) | Registers `action` inside an existing chain, wrapped by `before` |
 | [`setExtendedValues(values)`](/api/field-base#setextendedvalues-values-void) | Merges extended properties into `extra` |
 | [`settled()`](/api/field-base#settled-promise-void) | Resolves once `pending` is `false` |
+| [`keepPending(promise)`](/api/field-base#keeppending-promise-promise-p) | Keeps the element pending until the promise settles, so `settled()` and a submit wait for it |
 | [`triggerAction(actionClass, ...params)`](/api/field-base#triggeraction-actionclass-params-any) | Fires an action class on the element and returns what the chain returns |
 | [`unregisterAction(action)`](/api/field-base#unregisteraction-action-boolean) | Removes an action from the element's declaration and its bindings |
 | [`validating`](/api/field-base#prop-validating) | `true` while an asynchronous validation is in flight on the element or below it |

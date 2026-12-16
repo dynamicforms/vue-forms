@@ -20,7 +20,7 @@ of a list. Both extend [`Container`](/api/container), which composes `valid`, `b
 and is the type of every element's `parent`. Everything below applies at every level.
 
 Every element has the same members, whatever its class: `value`, `originalValue`, `errors`, `valid`,
-`access`, `effectiveAccess`, `enabled`, `visibility`, `touched`, `validating`, `busy`, `pending`, `settled()`,
+`access`, `effectiveAccess`, `enabled`, `visibility`, `touched`, `validating`, `busy`, `pending`, `settled()`, `keepPending()`,
 `isChanged`, `parent` and `fieldName`. A container adds its own: `fields`, `field()`, `addField()` and `removeField()`
 on a `Group`; `length`, `items`, `get()`, `push()`, `insert()`, `remove()`, `pop()` and `clear()` on a `List`. Any
 additional data the application stores on an element goes in `extra`, the element's [extended
@@ -261,9 +261,9 @@ run's result is no longer used, the `AbortSignal` passed to its validation funct
 can be cancelled.
 
 `busy` is `true` while an `Action.execute()` at or below the element has not settled, and `false` otherwise.
-`busy` does not include validation, and `validating` does not
-include execution. `pending` is `validating || busy`, and `settled()` is the promise that resolves when `pending` is
-`false`.
+`busy` does not include validation, and `validating` does not include execution. `pending` is `true` while either is
+`true` or a promise passed to `keepPending()` at or below the element has not settled, and `settled()` is the promise
+that resolves when `pending` is `false` ([`pending`](/api/field-base#prop-pending) lists the three states).
 
 ## Where a value comes from
 

@@ -113,9 +113,9 @@ When the validation function returns a promise, `field.validating` becomes `true
 its pending asynchronous runs) and `field.errors` / `field.valid` are updated when the promise settles. Any thenable
 is such a promise, also one of another realm or of a promise library that is not an instance of `Promise`. Every
 container above the field reads `validating` as `true` while the run is pending, so a form reads its own
-`validating` without iterating its fields. `busy` covers the pending `Action.execute()` runs below the form and does
-not include validation. `pending` is `true` while either is: the UI blocks submit on it, and `settled()` is the
-promise that resolves when it turns `false`.
+`validating` without iterating its fields. `busy` covers the pending `Action.execute()` runs and the promises passed to
+`keepPending()` below the form and does not include validation. `pending` is `true` while either is: the UI blocks submit
+on it, and `settled()` is the promise that resolves when it turns `false`.
 
 Only the newest run of a validator determines that validator's result on a field. Every run takes the next
 sequence number for that field, and a result is applied only while its run is the newest one. A slow run therefore

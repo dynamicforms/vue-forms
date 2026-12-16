@@ -430,9 +430,9 @@ read-only
 </td></tr>
 <tr class="member-desc"><td colspan="3">
 
-`true` while an `Action.execute()` at or below the element has yet to settle. On `FieldBase` it is always `false`;
+`true` while an `Action.execute()` at or below the element has yet to settle. On `FieldBase` it is `false`;
 [`Action.busy`](/api/action) covers the action's own runs and [`Container.busy`](/api/container#prop-busy) the actions
-below a `Group` or `List`. `busy` covers executions and `validating` covers validations; `pending` covers both
+below a `Group` or `List`. [`pending`](#prop-pending) defines it next to `validating` and the kept promises
 
 </td></tr>
 <tr class="member-head"><td><a id="prop-contribution"></a>
@@ -695,8 +695,16 @@ read-only
 </td></tr>
 <tr class="member-desc"><td colspan="3">
 
-`validating || busy`: `true` while an asynchronous validation or an `Action.execute()` at or below the element has not
-settled. Reactive, so a submit button binds to it. [`settled()`](#settled-promise-void) resolves when it turns `false`
+`true` while anything at or below the element has not settled. The element reports three states:
+
+- [`validating`](#prop-validating): an asynchronous validation is running;
+- [`busy`](#prop-busy): an `Action.execute()` is running;
+- `pending`: `validating`, `busy`, or a promise passed to [`keepPending()`](#keeppending-promise-promise-p) has not
+  settled.
+
+Reactive. [`settled()`](#settled-promise-void) resolves when it turns `false`. A
+[`SubmitAction`](/api/action#submitaction-target-handler-options) with `invalid` `'disable'` is not executable while
+its target is `pending`; with the default `'touch'` it waits for the validations and the kept promises instead
 
 </td></tr>
 <tr class="member-head"><td><a id="prop-touched"></a>
@@ -986,14 +994,52 @@ field.setExtendedValues({ label: 'Given name' });
 
 ### `settled(): Promise<void>`
 
-Resolves once nothing at or below the element is running: no asynchronous validation and no unsettled
-`Action.execute()`, which is when `pending` turns `false`. It resolves immediately where `pending` is `false`. A
-submit handler awaits it, because the click that runs the handler can start a validation in the same event (a
-blur that commits a value), before the button's `:disabled` is re-rendered. [Submitting](/guide/cookbook#submitting)
-shows it in a submit handler.
+Resolves once [`pending`](#prop-pending) turns `false`: no asynchronous validation, no unsettled `Action.execute()`
+and no unsettled promise passed to [`keepPending()`](#keeppending-promise-promise-p) at or below the element.
+It resolves immediately where `pending` is `false`. A submit handler awaits it, because the click that runs the
+handler can start a validation in the same event (a blur that commits a value), before the button's `:disabled` is
+re-rendered. [Submitting](/guide/cookbook#submitting) shows it in a submit handler.
 
 It reflects the state at the moment it resolves only: work started later makes the element run again. A caller
 that acts on a settled tree reads what it needs immediately after awaiting.
+
+### `keepPending(promise): Promise<P>`
+
+Keeps the element pending until `promise` (a promise or any thenable) settles, and returns a promise that settles as
+`promise` does, with its value or its error. Meanwhile:
+
+- [`pending`](#prop-pending) is `true` on the element and on every container above it; `busy` does not change;
+- [`settled()`](#settled-promise-void) of any of them waits;
+- a [`SubmitAction`](/api/action#submitaction-target-handler-options) whose target is the element or a container
+  above it waits before it sends the value. With the default `invalid` `'touch'` its action stays executable, so a
+  click or `confirm()` (Enter in a dialog) during an upload runs the submit, which sends the uploaded value; with
+  `'disable'` the action is not executable meanwhile.
+
+The count ends after `promise` settles, after the reactions `promise` already had by then. An asynchronous result that
+belongs in the form is written inside `promise`, so it is in the form when `settled()` resolves and a waiting submit
+sends it:
+
+```typescript
+function pick(file: File) {
+  return logo.keepPending(api.upload(file).then((id) => (logo.value = id)));
+}
+```
+
+A rejected `promise` ends the count as a fulfilled one does. The returned promise rejects with its error; the caller
+handles that promise, also when it handles `promise` itself. Each call is counted on its own, and the element is
+pending until the last promise settles.
+
+A value write, `rebind()`, a rolled-back [transaction](/api/transactions) in which `keepPending()` was called, or
+removing the element from its container does not end the count. A removed element no longer makes its former container
+`pending`, so a form whose row was removed while its upload runs does not wait for it. Code that drops a result before it
+arrives (the user replaced the file) passes a promise that it settles at that moment, so the form does not wait for the
+dropped result.
+
+`promise` must not await a submit of the element or of a container above it: the submit waits for `promise`, and
+neither settles. A save that follows an upload runs after the returned promise: `keepPending(upload).then(() =>
+save.execute())`.
+
+[Uploads that the form waits for](/guide/cookbook#uploads-that-the-form-waits-for) shows a file input built on it.
 
 ### `triggerAction(actionClass, ...params): any`
 

@@ -53,6 +53,8 @@ export interface ElementSlots<T = any> {
   validatingCount: number;
   /** the number of direct children whose `validating` is true; updated when a child starts or stops validating */
   validatingChildren: number;
+  /** the number of promises passed to `keepPending()` on this element that have not settled */
+  pendingPromiseCount: number;
   /** the container that holds this element, or undefined */
   parent: Container | undefined;
   /** the name the containing Group holds this element under; undefined for a List row */
@@ -114,6 +116,7 @@ export function elementSlots<T = any>(): ElementSlots<T> {
     valueVersion: 0,
     validatingCount: 0,
     validatingChildren: 0,
+    pendingPromiseCount: 0,
     parent: undefined,
     fieldName: undefined,
     declaration: undefined,
@@ -204,6 +207,12 @@ export const ReorderRows = Symbol('List.reorderRows');
  * ends it.
  */
 export const BeginValidating = Symbol('FieldBase.beginValidating');
+
+/**
+ * Key of the `FieldBase` getter that is true while a promise passed to `keepPending()` on the element or on any
+ * element below it has not settled.
+ */
+export const PendingPromises = Symbol('FieldBase.pendingPromises');
 
 /**
  * Key of the `FieldBase` method that recomputes the validity of every element in its subtree that holds an error
