@@ -1035,6 +1035,11 @@ removing the element from its container does not end the count. A removed elemen
 arrives (the user replaced the file) passes a promise that it settles at that moment, so the form does not wait for the
 dropped result.
 
+A `promise` that never settles keeps the element `pending` and a submit of it or of a container above it waiting, and
+the submit's action is not executable meanwhile; nothing reports it. The caller settles every promise it passes, for
+example with a timeout on the upload that rejects. Removing the element from its container ends the wait of a submit of
+that container.
+
 `promise` must not await a submit of the element or of a container above it: the submit waits for `promise`, and
 neither settles. A save that follows an upload runs after the returned promise: `keepPending(upload).then(() =>
 save.execute())`.

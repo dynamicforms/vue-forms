@@ -183,6 +183,9 @@ export class SubmitRefusedException extends CommandException {
  * with the result, so a change written to the target by code while the handler runs is lost and `isChanged` is
  * false afterwards. `busy` and `pending` report the running submit.
  *
+ * A promise passed to `keepPending()` that never settles keeps step 2 waiting and the action not executable; the
+ * application settles it (an upload timeout). Removing the element with the promise from the target ends the wait.
+ *
  * `canExecute()` is false while a submit runs, by this or another `SubmitAction`, whose target is the target, a
  * container above it or an element below it: two such submits would send and rebind the same values. A validation
  * or a promise passed to `keepPending()` does not make it false, because step 2 waits for them. With `invalid`

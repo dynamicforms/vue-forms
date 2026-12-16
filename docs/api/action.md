@@ -201,6 +201,10 @@ draws a form differently while it submits reads them.
 The rebind in step 7 replaces the target's value with the result. A change written to the target by code while
 `handler` runs is lost, and `isChanged` is `false` afterwards.
 
+Step 2 waits for a promise passed to `keepPending()` until it settles. A promise that never settles keeps the submit
+waiting and its action not executable, and nothing reports it; the application settles every such promise, for example
+with a timeout on the upload. Removing the element with the promise from the target ends the wait.
+
 An `execute()` while a submit runs, by this or another `SubmitAction`, whose target is the target, a container above
 it or an element below it resolves with a `SubmitRefusedException` whose `reason` is `'running'` and does not call
 `handler`, whatever `options.invalid` is; `canExecute()` is `false` meanwhile. Writing a server's field errors to the
