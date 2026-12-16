@@ -37,13 +37,14 @@ export interface SubmitOptions {
   lock?: boolean;
   /**
    * What an invalid or `pending` target does to the action. `'touch'` (the default): the action is not executable
-   * only while a submit of the target is running. An invalid target, a validation and a promise passed to
+   * only while a submit runs whose target overlaps this one: the same element, a container above it or an element
+   * below it, by this or another `SubmitAction`. An invalid target, a validation and a promise passed to
    * `keepPending()` do not disable it: `execute()` sets `target.touched = true`, so every element below it shows its
    * errors, waits for the validation and the promises, and on an invalid target ends with a `SubmitRefusedException`
    * with `reason` `'invalid'`. The errors of an element the user cannot see or edit (`visibility` other than
    * `'full'`, `access` `'readonly'`) still make the target invalid, and the touch shows no error the user can act on
-   * there. `'disable'`: the action is not executable while the target is invalid or `pending`, and `execute()` ends
-   * with the same exception without touching the target.
+   * there. `'disable'`: the action is not executable while the target is invalid or `pending` or such a submit
+   * runs, and `execute()` ends with the same exception without touching the target.
    */
   invalid?: 'touch' | 'disable';
 }
@@ -58,16 +59,39 @@ export interface SubmitResult<R = any> {
   received: R;
 }
 
-/** The number of running submits per target, created on first access, so `canExecute()` re-renders a button. */
-const submitCounters = new WeakMap<FieldBase, Ref<number>>();
+/** Reactive counts of running submits, created on first access, so `canExecute()` re-renders a button. */
+const targetCounters = new WeakMap<FieldBase, Ref<number>>();
+const subtreeCounters = new WeakMap<FieldBase, Ref<number>>();
 
-function submits(target: FieldBase): Ref<number> {
-  let count = submitCounters.get(target);
+function counter(counters: WeakMap<FieldBase, Ref<number>>, element: FieldBase): Ref<number> {
+  let count = counters.get(element);
   if (!count) {
     count = ref(0);
-    submitCounters.set(target, count);
+    counters.set(element, count);
   }
   return count;
+}
+
+/**
+ * Counts a submit of `target`: on the target, and on it and every container above it as a submit at or below them.
+ * Returns the function that ends the count on the same elements.
+ */
+function startSubmit(target: FieldBase): () => void {
+  const chain: Ref<number>[] = [counter(targetCounters, target)];
+  for (let element: FieldBase | undefined = target; element; element = element.parent) {
+    chain.push(counter(subtreeCounters, element));
+  }
+  chain.forEach((count) => count.value++);
+  return () => chain.forEach((count) => count.value--);
+}
+
+/** True while a submit runs on `target`, on an element below it or on a container above it. */
+function overlappingSubmit(target: FieldBase): boolean {
+  if (counter(subtreeCounters, target).value > 0) return true;
+  for (let above = target.parent; above; above = above.parent) {
+    if (counter(targetCounters, above).value > 0) return true;
+  }
+  return false;
 }
 
 /**
@@ -155,9 +179,10 @@ export class SubmitRefusedException extends CommandException {
  * with the result, so a change written to the target by code while the handler runs is lost and `isChanged` is
  * false afterwards. `busy` and `pending` report the running submit.
  *
- * `canExecute()` is false while a submit of the target, by this or another `SubmitAction`, is running; a validation
+ * `canExecute()` is false while a submit runs, by this or another `SubmitAction`, whose target is the target, a
+ * container above it or an element below it: two such submits would send and rebind the same values. A validation
  * or a promise passed to `keepPending()` does not make it false, because step 2 waits for them. With `invalid`
- * `'disable'`, it is true only while the target is valid and not `pending`.
+ * `'disable'`, it is true only while the target is valid and not `pending` and no such submit runs.
  */
 export class SubmitAction<R = any> extends TargetedExecuteAction {
   protected readonly target: CommandTarget;
@@ -171,12 +196,11 @@ export class SubmitAction<R = any> extends TargetedExecuteAction {
       const run = this.state(action, () => ({ running: false }));
       if (run.running) throw new SubmitRefusedException('running');
       run.running = true;
-      let submitting: Ref<number> | undefined;
+      let endSubmit: (() => void) | undefined;
       try {
         const element = this.targetFor(action);
         if (!element) throw new Error('SubmitAction: the target callback returned no element');
-        submitting = submits(element);
-        submitting.value++;
+        endSubmit = startSubmit(element);
         // touching first concludes the edit, which removes the errors whose rule removes them on 'edit'
         if (this.touchesInvalid) element.touched = true;
         await validated(element);
@@ -207,7 +231,7 @@ export class SubmitAction<R = any> extends TargetedExecuteAction {
         return { action, sent, received };
       } finally {
         run.running = false;
-        if (submitting) submitting.value--;
+        endSubmit?.();
       }
     });
     this.target = target;
@@ -219,6 +243,7 @@ export class SubmitAction<R = any> extends TargetedExecuteAction {
   canExecute(action: FieldBase): boolean {
     const element = this.targetFor(action);
     if (element === undefined) return false;
-    return this.touchesInvalid ? submits(element).value === 0 : element.valid && !element.pending;
+    if (overlappingSubmit(element)) return false;
+    return this.touchesInvalid || (element.valid && !element.pending);
   }
 }

@@ -156,7 +156,7 @@ if (result === undefined) {
 | `handler` | `(value, target) => R \| Promise<R>` | Sends `value` (the target's `value`) and returns what was received |
 | `options.rebind` | `boolean` (`SubmitOptions`) | Default `true`: a result other than `undefined` is written back with `target.rebind(result)`, which makes it the new baseline |
 | `options.lock` | `boolean` (`SubmitOptions`) | Default `true`: an `'editable'` target is `'readonly'` while `handler` runs |
-| `options.invalid` | `'touch' \| 'disable'` (`SubmitOptions`) | Default `'touch'`: the action is not executable only while a submit of the target runs; an invalid target, a validation and a promise passed to `keepPending()` do not disable it. `execute()` sets `target.touched = true` and waits for the validation and the promises before it checks `valid`. The errors of an element the user cannot see or edit (`visibility` other than `'full'`, `access` `'readonly'`) still make the target invalid, and the touch shows no error the user can act on there. `'disable'`: the action is not executable while the target is invalid or `pending`, and `execute()` refuses without touching it |
+| `options.invalid` | `'touch' \| 'disable'` (`SubmitOptions`) | Default `'touch'`: the action is not executable only while a submit runs whose target overlaps this one (the same element, a container above it or an element below it), by this or another `SubmitAction`; an invalid target, a validation and a promise passed to `keepPending()` do not disable it. `execute()` sets `target.touched = true` and waits for the validation and the promises before it checks `valid`. The errors of an element the user cannot see or edit (`visibility` other than `'full'`, `access` `'readonly'`) still make the target invalid, and the touch shows no error the user can act on there. `'disable'`: the action is not executable while the target is invalid or `pending` or such a submit runs, and `execute()` refuses without touching it |
 
 On `execute()` it:
 
@@ -206,14 +206,16 @@ A second `execute()` while a submit of the same action is running resolves with 
 it writes them to `field.errors` before it throws, as in
 [Showing errors the server returned](/guide/cookbook#showing-errors-the-server-returned).
 
-With the default `options.invalid` `'touch'`, `canExecute()` is `false` only while a submit of the target, by this
-or another `SubmitAction`, runs. A validation in progress and a promise passed to `keepPending()` (an upload) do not
+With the default `options.invalid` `'touch'`, `canExecute()` is `false` only while a submit runs, by this or another
+`SubmitAction`, whose target is the target, a container above it or an element below it: a Save of a nested group and
+a Save of the form around it do not run at the same time, so neither sends the values the other is saving nor rebinds
+them. A validation in progress and a promise passed to `keepPending()` (an upload) do not
 disable the action: `execute()` waits for them in step 2, so Enter during an upload submits the uploaded value. A
 button bound to
 `executable` stays enabled on an invalid form, and a click or `Container.confirm()` sets `touched` on every element
 below the target, so a rendering layer that shows the errors of touched fields shows every error, including those of
 fields the user has not visited. The target stays `touched` after a successful submit unless step 7 rebinds it. With
-`'disable'`, `canExecute()` is `true` only while the target is valid and not `pending`. An
+`'disable'`, `canExecute()` is `true` only while the target is valid and not `pending` and no such submit runs. An
 error whose rule removes it on `'submit'` does not count towards `valid`, so it never keeps the submit that removes it
 from running.
 

@@ -374,22 +374,41 @@ describe('SubmitAction', () => {
     },
   );
 
-  it.each([undefined, 'touch', 'disable'] as const)(
-    'with invalid %s, is not executable while a submit of its target runs, also by another action',
-    async (invalid) => {
+  it.each(
+    ([undefined, 'touch', 'disable'] as const).flatMap((invalid) =>
+      ['the same target', 'a container above', 'an element below'].map((where) => [invalid, where] as const),
+    ),
+  )(
+    'with invalid %s, is not executable while another action submits %s, and executes after it',
+    async (invalid, where) => {
       let settle: () => void = () => null;
       const answered = new Promise<void>((r) => (settle = r));
+      // lock false, so the running submit does not disable the other action through effectiveAccess
+      const running = (target: (action: FieldBase) => FieldBase | undefined) =>
+        new Action({ actions: [new SubmitAction(target, () => answered, { lock: false })] });
+      const other = (target: (action: FieldBase) => FieldBase | undefined) =>
+        new Action({ actions: [new SubmitAction(target, () => undefined, { invalid })] });
       const form = new Group({
-        name: new Field({ value: 'Ada' }),
-        save: new Action({ actions: [new SubmitAction(holder, () => answered)] }),
-        saveAndClose: new Action({ actions: [new SubmitAction(holder, () => undefined, { invalid })] }),
+        club: new Group({
+          name: new Field({ value: 'Ada' }),
+          save: where === 'a container above' ? other(holder) : running(holder),
+        }),
+        save:
+          where === 'a container above'
+            ? running(holder)
+            : other(where === 'the same target' ? (action) => (action.parent as Group).fields.club : holder),
       });
+      const [first, second] =
+        where === 'a container above'
+          ? [form.fields.save, form.fields.club.fields.save]
+          : [form.fields.club.fields.save, form.fields.save];
 
-      const running = form.fields.save.execute();
-      expect(form.fields.saveAndClose.executable).toBe(false);
+      expect(second.executable).toBe(true);
+      const submitting = first.execute();
+      expect(second.executable).toBe(false);
       settle();
-      await running;
-      expect(form.fields.saveAndClose.executable).toBe(true);
+      await submitting;
+      expect(second.executable).toBe(true);
     },
   );
 
