@@ -156,14 +156,16 @@ if (result === undefined) {
 | `handler` | `(value, target) => R \| Promise<R>` | Sends `value` (the target's `value`) and returns what was received |
 | `options.rebind` | `boolean` (`SubmitOptions`) | Default `true`: a result other than `undefined` is written back with `target.rebind(result)`, which makes it the new baseline |
 | `options.lock` | `boolean` (`SubmitOptions`) | Default `true`: an `'editable'` target is `'readonly'` while `handler` runs |
-| `options.invalid` | `'touch' \| 'disable'` (`SubmitOptions`) | Default `'touch'`: the action is executable while the target is invalid or validates, and `execute()` sets `target.touched = true` before it checks `valid`. The errors of an element the user cannot see or edit (`visibility` other than `'full'`, `access` `'readonly'`) still make the target invalid, and the touch shows no error the user can act on there. `'disable'`: the action is not executable while the target is invalid or `pending`, and `execute()` refuses without touching it |
+| `options.invalid` | `'touch' \| 'disable'` (`SubmitOptions`) | Default `'touch'`: the action is not executable only while a submit of the target runs; an invalid target, a validation and a promise passed to `keepPending()` do not disable it. `execute()` sets `target.touched = true` and waits for the validation and the promises before it checks `valid`. The errors of an element the user cannot see or edit (`visibility` other than `'full'`, `access` `'readonly'`) still make the target invalid, and the touch shows no error the user can act on there. `'disable'`: the action is not executable while the target is invalid or `pending`, and `execute()` refuses without touching it |
 
 On `execute()` it:
 
 1. sets `target.touched = true` unless `options.invalid` is `'disable'`, which concludes the edit in progress: the
    errors whose rule removes them on `'edit'` are removed where the value has changed since they were written, so a
    server error the user has corrected without leaving the field does not refuse the submit;
-2. waits until `target.validating` is `false`, so a validation started before or in the same event is finished. It
+2. waits until `target.validating` is `false` and no promise passed to
+   [`keepPending()`](/api/field-base#keeppending-promise-promise-p) at or below the target is unsettled, so a
+   validation started before or in the same event is finished and an upload in progress has written its result. It
    does not await `target.settled()`: the action is `busy` while it runs, so the target is `pending` until it
    returns;
 3. where `target.valid` is `false`, ends with a `SubmitRefusedException` whose `reason` is `'invalid'`, which
@@ -202,9 +204,10 @@ A second `execute()` while a submit of the same action is running resolves with 
 it writes them to `field.errors` before it throws, as in
 [Showing errors the server returned](/guide/cookbook#showing-errors-the-server-returned).
 
-With the default `options.invalid` `'touch'`, `canExecute()` is `true` while nothing at or below the target is
-`busy`, so `Action.executable` is `false` only while the submit itself or another action below the target runs. A
-validation in progress does not disable the action: `execute()` waits for it in step 2. A button bound to
+With the default `options.invalid` `'touch'`, `canExecute()` is `false` only while a submit of the target, by this
+or another `SubmitAction`, runs. A validation in progress and a promise passed to `keepPending()` (an upload) do not
+disable the action: `execute()` waits for them in step 2, so Enter during an upload submits the uploaded value. A
+button bound to
 `executable` stays enabled on an invalid form, and a click or `Container.confirm()` sets `touched` on every element
 below the target, so a rendering layer that shows the errors of touched fields shows every error, including those of
 fields the user has not visited. The target stays `touched` after a successful submit unless step 7 rebinds it. With
@@ -420,12 +423,13 @@ the members above, whether or not the action declares extended properties.
 | [`markRecordIncomplete()`](/api/field-base#markrecordincomplete-void) | Marks that an eager action did not find a second element of a record not yet assembled |
 | [`originalValue`](/api/field-base#prop-originalvalue) | Baseline for `isChanged`; writable |
 | [`parent`](/api/field-base#prop-parent) | Container the element belongs to |
-| [`pending`](/api/field-base#prop-pending) | `validating \|\| busy` |
+| [`pending`](/api/field-base#prop-pending) | `validating`, `busy` or a promise passed to `keepPending()` unsettled |
 | [`rebind(data)`](/api/field-base#rebind-data-this) | Replaces the data the element holds, in place |
 | [`registerAction(action)`](/api/field-base#registeraction-action-this) | Registers an action on the element; returns `this` |
 | [`registerActionBefore(action, before)`](/api/field-base#registeractionbefore-action-before-this) | Registers `action` inside an existing chain, wrapped by `before` |
 | [`setExtendedValues(values)`](/api/field-base#setextendedvalues-values-void) | Merges extended properties into `extra` |
 | [`settled()`](/api/field-base#settled-promise-void) | Resolves once `pending` is `false` |
+| [`keepPending(promise)`](/api/field-base#keeppending-promise-promise-p) | Keeps the element pending until the promise settles, so `settled()` and a submit wait for it |
 | [`triggerAction(actionClass, ...params)`](/api/field-base#triggeraction-actionclass-params-any) | Fires an action class on the element and returns what the chain returns |
 | [`unregisterAction(action)`](/api/field-base#unregisteraction-action-boolean) | Removes an action from the element's declaration and its bindings |
 | [`valid`](/api/field-base#prop-valid) | `true` when no error in `errors` counts towards validity |

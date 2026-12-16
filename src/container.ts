@@ -3,7 +3,7 @@ import { computed, type ComputedRef } from 'vue';
 import { Action } from './action';
 import { RejectAction } from './actions/reject-action';
 import { SubmitAction } from './actions/submit-action';
-import { type ContainerSlots, ExecuteHandlers, Omitted } from './element-state';
+import { type ContainerSlots, ExecuteHandlers, Omitted, PendingPromises } from './element-state';
 import { FieldBase } from './field-base';
 import { type Extras } from './field.interface';
 import { transactional } from './transaction';
@@ -17,6 +17,9 @@ const validReads = new WeakMap<object, ComputedRef<boolean>>();
 
 /** The computed behind a container's `busy`, held outside the element for the same reason as `validReads`. */
 const busyReads = new WeakMap<object, ComputedRef<boolean>>();
+
+/** The computed behind a container's `[PendingPromises]`, held outside the element as `validReads` is. */
+const pendingPromiseReads = new WeakMap<object, ComputedRef<boolean>>();
 
 /** The computed behind a container's `touched`, held outside the element for the same reason as `validReads`. */
 const touchedReads = new WeakMap<object, ComputedRef<boolean>>();
@@ -67,6 +70,16 @@ export abstract class Container<T = any, X extends object = Extras> extends Fiel
 
   get busy(): boolean {
     return this.busyRead;
+  }
+
+  get [PendingPromises](): boolean {
+    if (super[PendingPromises]) return true;
+    let read = pendingPromiseReads.get(this);
+    if (!read) {
+      read = computed(() => this.children.some((child) => child[PendingPromises]));
+      pendingPromiseReads.set(this, read);
+    }
+    return read.value;
   }
 
   validate(revalidate: boolean = false) {

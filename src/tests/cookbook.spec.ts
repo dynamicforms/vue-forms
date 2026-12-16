@@ -215,6 +215,100 @@ describe('Cookbook: loading, submitting and resetting', () => {
   });
 });
 
+describe('Cookbook: uploads that the form waits for', () => {
+  /** the recipe's form and pick(); each upload answers when the test calls `uploads[i].answer` or `.fail` */
+  const uploadRecipe = () => {
+    const uploads: { name: string; answer: (id: string) => void; fail: (error: Error) => void }[] = [];
+    const api = {
+      upload: (file: File) =>
+        new Promise<string>((answer, fail) => {
+          uploads.push({ name: file.name, answer, fail });
+        }),
+      delete: vi.fn(),
+      save: vi.fn((value: unknown) => value),
+    };
+    const showUploadError = vi.fn();
+    const form = new Group({
+      logo: new Field<string | null>({ value: null }),
+      save: new Action({
+        value: { label: 'Save', defaultConfirm: true },
+        actions: [
+          new SubmitAction(
+            (action) => action.parent,
+            (value) => api.save(value),
+          ),
+        ],
+      }),
+    });
+
+    let dropPrevious = () => {};
+
+    function pick(file: File) {
+      dropPrevious();
+      let dropped = false;
+      const kept = new Promise<void>((resolve) => {
+        dropPrevious = () => {
+          dropped = true;
+          resolve();
+        };
+        api.upload(file).then(
+          (id) => {
+            if (dropped) return void api.delete(id);
+            form.fields.logo.value = id;
+            resolve();
+          },
+          (error) => {
+            if (!dropped) showUploadError(error);
+            resolve();
+          },
+        );
+      });
+      void form.fields.logo.keepPending(kept);
+    }
+
+    return { form, api, uploads, pick, showUploadError };
+  };
+  const file = (name: string) => new File(['x'], name);
+
+  it('saves on Enter during the upload once the id is written', async () => {
+    const { form, api, uploads, pick } = uploadRecipe();
+
+    pick(file('logo.png'));
+    expect(form.fields.save.executable).toBe(true);
+    const saving = form.confirm();
+    expect(api.save).not.toHaveBeenCalled();
+    uploads[0].answer('id-1');
+
+    expect(await saving).toMatchObject({ sent: { logo: 'id-1' } });
+  });
+
+  it('drops the earlier upload on a newer pick and deletes the id it returns', async () => {
+    const { form, api, uploads, pick } = uploadRecipe();
+
+    pick(file('first.png'));
+    pick(file('second.png'));
+    expect(uploads.map((upload) => upload.name)).toEqual(['first.png', 'second.png']);
+    const saving = form.confirm();
+    uploads[1].answer('id-2');
+    expect(await saving).toMatchObject({ sent: { logo: 'id-2' } });
+
+    uploads[0].answer('id-1');
+    await vi.waitFor(() => expect(api.delete).toHaveBeenCalledWith('id-1'));
+    expect(form.fields.logo.value).toBe('id-2');
+  });
+
+  it('shows a failed upload and saves the field as it was', async () => {
+    const { form, uploads, pick, showUploadError } = uploadRecipe();
+
+    pick(file('logo.png'));
+    const saving = form.confirm();
+    uploads[0].fail(new Error('too large'));
+
+    expect(await saving).toMatchObject({ sent: { logo: null } });
+    expect(showUploadError).toHaveBeenCalledWith(new Error('too large'));
+  });
+});
+
 describe('Cookbook: errors the server returned', () => {
   class FieldErrors extends Error {
     constructor(readonly errors: Record<string, string[]>) {

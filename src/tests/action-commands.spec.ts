@@ -346,27 +346,50 @@ describe('SubmitAction', () => {
     ['touch', true],
     ['disable', false],
   ] as const)(
-    'with invalid %s, is executable on an invalid or validating target: %s, and never while an action below it runs',
-    async (invalid, whileInvalid) => {
+    'with invalid %s, is executable on an invalid, validating or uploading target, or while another action runs: %s',
+    async (invalid, enabled) => {
       let finish: () => void = () => null;
+      let upload: () => void = () => null;
       const form = new Group({
         name: new Field({ value: '', validators: [new Validators.Required()] }),
         save: new Action({ actions: [new SubmitAction(holder, () => undefined, { invalid })] }),
-        other: new Action({ actions: [new ExecuteAction(() => new Promise<void>((r) => (finish = r)))] }),
+        lookup: new Action({ actions: [new ExecuteAction(() => new Promise<void>((r) => (finish = r)))] }),
       });
 
-      expect(form.fields.save.executable).toBe(whileInvalid);
+      expect(form.fields.save.executable).toBe(enabled);
       form.fields.name.value = 'x';
       expect(form.fields.save.executable).toBe(true);
       beginValidating(form.fields.name);
-      expect(form.fields.save.executable).toBe(whileInvalid);
+      expect(form.fields.save.executable).toBe(enabled);
       endValidating(form.fields.name);
-      expect(form.fields.save.executable).toBe(true);
-      const running = form.fields.other.execute();
-      expect(form.fields.save.executable).toBe(false);
+      const uploading = form.fields.name.keepPending(new Promise<void>((r) => (upload = r)));
+      expect(form.fields.save.executable).toBe(enabled);
+      upload();
+      await uploading;
+      const looking = form.fields.lookup.execute();
+      expect(form.fields.save.executable).toBe(enabled);
       finish();
-      await running;
+      await looking;
       expect(form.fields.save.executable).toBe(true);
+    },
+  );
+
+  it.each([undefined, 'touch', 'disable'] as const)(
+    'with invalid %s, is not executable while a submit of its target runs, also by another action',
+    async (invalid) => {
+      let settle: () => void = () => null;
+      const answered = new Promise<void>((r) => (settle = r));
+      const form = new Group({
+        name: new Field({ value: 'Ada' }),
+        save: new Action({ actions: [new SubmitAction(holder, () => answered)] }),
+        saveAndClose: new Action({ actions: [new SubmitAction(holder, () => undefined, { invalid })] }),
+      });
+
+      const running = form.fields.save.execute();
+      expect(form.fields.saveAndClose.executable).toBe(false);
+      settle();
+      await running;
+      expect(form.fields.saveAndClose.executable).toBe(true);
     },
   );
 
