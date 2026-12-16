@@ -667,6 +667,24 @@ describe('an upload passed to keepPending() answers', () => {
         },
       );
 
+      it('refuses Save and close executed directly while Save waits for the upload', async () => {
+        const { handler, pick, logo, save } = uploadForm(timing, outcome);
+        const closing = vi.fn();
+        const form = save.parent as Group;
+        const saveAndClose = new Action({ actions: [new SubmitAction(form, closing)] });
+
+        const upload = pick(logo, 'logo').catch(() => undefined);
+        const saving = save.execute();
+        expect(saveAndClose.executable).toBe(false);
+        const refused = await saveAndClose.execute();
+        await Promise.all([saving, upload]);
+
+        expect((refused as SubmitRefusedException).reason).toBe('running');
+        expect(closing).not.toHaveBeenCalled();
+        expect(handler).toHaveBeenCalledTimes(outcome === 'ok' ? 1 : 0);
+        expect(saveAndClose.executable).toBe(true);
+      });
+
       it("with invalid 'disable', disables Save during the upload and enables it on a valid result", async () => {
         const { form, handler, pick, logo, save } = uploadForm(timing, outcome, 'disable');
         logo.value = 'id-old';

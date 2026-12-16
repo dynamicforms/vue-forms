@@ -201,9 +201,10 @@ draws a form differently while it submits reads them.
 The rebind in step 7 replaces the target's value with the result. A change written to the target by code while
 `handler` runs is lost, and `isChanged` is `false` afterwards.
 
-A second `execute()` while a submit of the same action is running resolves with a `SubmitRefusedException` whose
-`reason` is `'running'` and does not call `handler`. Writing a server's field errors to the fields is the handler's:
-it writes them to `field.errors` before it throws, as in
+An `execute()` while a submit runs, by this or another `SubmitAction`, whose target is the target, a container above
+it or an element below it resolves with a `SubmitRefusedException` whose `reason` is `'running'` and does not call
+`handler`, whatever `options.invalid` is; `canExecute()` is `false` meanwhile. Writing a server's field errors to the
+fields is the handler's: it writes them to `field.errors` before it throws, as in
 [Showing errors the server returned](/guide/cookbook#showing-errors-the-server-returned).
 
 With the default `options.invalid` `'touch'`, `canExecute()` is `false` only while a submit runs, by this or another
@@ -227,7 +228,7 @@ Every outcome of a submit is the resolved value of `execute()` (and of `Containe
 | `SubmitResult` | the handler returned; the target is rebound to the result (see `options.rebind`) |
 | `SubmitFailedException` | the handler threw or rejected; `cause` is the error, and the target is not changed |
 | `SubmitRefusedException`, `reason` `'invalid'` | the target is invalid after its validation finished; the handler was not called, and the target is `touched` unless `options.invalid` is `'disable'` |
-| `SubmitRefusedException`, `reason` `'running'` | a submit of the same action is running; the handler was not called |
+| `SubmitRefusedException`, `reason` `'running'` | a submit runs whose target is the target, a container above it or an element below it; the handler was not called |
 
 `reason` is of the exported type `SubmitRefusalReason`, `'invalid' | 'running'`.
 `SubmitFailedException` and `SubmitRefusedException` extend the abstract `CommandException`, which extends

@@ -128,7 +128,10 @@ export class SubmitFailedException extends CommandException {
   }
 }
 
-/** Why a `SubmitAction` refused to submit: the target is invalid, or a submit of the same action is running. */
+/**
+ * Why a `SubmitAction` refused to submit: the target is invalid, or a submit runs whose target is the target, a
+ * container above it or an element below it.
+ */
 export type SubmitRefusalReason = 'invalid' | 'running';
 
 /**
@@ -137,7 +140,7 @@ export type SubmitRefusalReason = 'invalid' | 'running';
  */
 export class SubmitRefusedException extends CommandException {
   constructor(public readonly reason: SubmitRefusalReason) {
-    super(reason === 'invalid' ? 'the submitted element is invalid' : 'a submit of this action is already running');
+    super(reason === 'invalid' ? 'the submitted element is invalid' : 'a submit of an overlapping target is running');
   }
 }
 
@@ -163,8 +166,9 @@ export class SubmitRefusedException extends CommandException {
  * 9. calls the next handler in the chain and returns a `SubmitResult`: the action, the value sent and the value
  *    `handler` returned.
  *
- * A second `execute()` while a submit of the same action is running is refused with a `SubmitRefusedException`
- * with `reason` `'running'`.
+ * An `execute()` while a submit runs, by this or another `SubmitAction`, whose target is the target, a container
+ * above it or an element below it, is refused with a `SubmitRefusedException` with `reason` `'running'`, as
+ * `canExecute()` reports.
  *
  * A `handler` that throws or rejects ends the submit with a `SubmitFailedException` whose `cause` is the error;
  * `execute()` resolves with it and the target is not changed. Mapping a server's field errors to the fields is the
@@ -193,14 +197,11 @@ export class SubmitAction<R = any> extends TargetedExecuteAction {
     options: SubmitOptions = {},
   ) {
     super(async (action, supr, params): Promise<SubmitResult<R>> => {
-      const run = this.state(action, () => ({ running: false }));
-      if (run.running) throw new SubmitRefusedException('running');
-      run.running = true;
-      let endSubmit: (() => void) | undefined;
+      const element = this.targetFor(action);
+      if (!element) throw new Error('SubmitAction: the target callback returned no element');
+      if (overlappingSubmit(element)) throw new SubmitRefusedException('running');
+      const endSubmit = startSubmit(element);
       try {
-        const element = this.targetFor(action);
-        if (!element) throw new Error('SubmitAction: the target callback returned no element');
-        endSubmit = startSubmit(element);
         // touching first concludes the edit, which removes the errors whose rule removes them on 'edit'
         if (this.touchesInvalid) element.touched = true;
         await validated(element);
@@ -230,8 +231,7 @@ export class SubmitAction<R = any> extends TargetedExecuteAction {
         await supr(action, params);
         return { action, sent, received };
       } finally {
-        run.running = false;
-        endSubmit?.();
+        endSubmit();
       }
     });
     this.target = target;

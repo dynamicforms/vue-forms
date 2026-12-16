@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `Container.confirm()` therefore run the submit on an invalid form, during a validation and during an upload. The
   previous behaviour is `new SubmitAction(target, handler, { invalid: 'disable' })`.
 - `pending` of every element includes the promises passed to `keepPending()`.
+- `execute()` of a `SubmitAction` resolves with a `SubmitRefusedException` whose `reason` is `'running'` while a
+  submit, by any `SubmitAction`, runs whose target is the target, a container above it or an element below it, as
+  `canExecute()` reports; a second run of the same action is one such case.
 
 ## [3.0.0-alpha.7] - 2026-12-03
 
