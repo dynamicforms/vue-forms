@@ -125,7 +125,8 @@ export class SubmitRefusedException extends CommandException {
  * 2. waits until `target.validating` is false and no promise passed to `keepPending()` at or below the target is
  *    unsettled, so a validation started before or in the same event is finished and an upload in progress has
  *    written its result. It does not await `target.settled()`: the action is `busy` while it runs, so the target is
- *    `pending` until it returns;
+ *    `pending` until it returns. Unless `invalid` is `'disable'`, it then sets `target.touched = true` again, so a
+ *    value written meanwhile (an upload) concludes its edit as in step 1, and waits for the validation that starts;
  * 3. where `target.valid` is false, ends with a `SubmitRefusedException` with `reason` `'invalid'`, which
  *    `execute()` resolves with;
  * 4. removes, from the target and every element below it, the errors whose rule removes them on `'submit'` (see
@@ -179,6 +180,11 @@ export class SubmitAction<R = any> extends TargetedExecuteAction {
         // touching first concludes the edit, which removes the errors whose rule removes them on 'edit'
         if (this.touchesInvalid) element.touched = true;
         await validated(element);
+        if (this.touchesInvalid) {
+          // a value written while the submit waited (an upload) concludes its edit as well
+          element.touched = true;
+          await validated(element);
+        }
         if (!element.valid) throw new SubmitRefusedException('invalid');
         element[RemoveErrorsOnSubmit]();
         const sent = element.value;

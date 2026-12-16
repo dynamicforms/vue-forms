@@ -21,11 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A `SubmitAction` keeps its action executable while the target is invalid, validates or has a promise passed to
   `keepPending()` unsettled; `canExecute()` is false only while a submit of the target is running. `execute()` sets
-  `target.touched = true`, waits for the validation and the promises, and then checks `valid`, so the errors the
-  touch removes (rule `removeOn` `'edit'`, value changed) do not refuse the submit. On an invalid target every
-  element below it shows its errors, and `execute()` resolves with a `SubmitRefusedException` whose `reason` is
-  `'invalid'` without calling the handler. A button bound to `executable` and `Container.confirm()` therefore run the
-  submit on an invalid form, during a validation and during an upload. The previous behaviour is
+  `target.touched = true`, waits for the validation and the promises, sets `touched` again, so a value written
+  meanwhile (an upload) concludes its edit too, and then checks `valid`, so the errors the touch removes (rule
+  `removeOn` `'edit'`, value changed) do not refuse the submit. On an invalid target every element below it shows its
+  errors, and `execute()` resolves with a `SubmitRefusedException` whose `reason` is `'invalid'` without calling the
+  handler. A button bound to `executable` and `Container.confirm()` therefore run the submit on an invalid form,
+  during a validation and during an upload. The previous behaviour is
   `new SubmitAction(target, handler, { invalid: 'disable' })`.
 - `pending` of every element includes the promises passed to `keepPending()`.
 
