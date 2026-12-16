@@ -125,7 +125,10 @@ Validators run from the moment a field is built, so the template shows a field's
 keeps Save executable on an invalid form; a click sets `touched` on the form and resolves with a
 `SubmitRefusedException` whose `reason` is `'invalid'` without calling the handler. Assigning `touched` on a
 [container](/api/container#prop-touched) assigns every element below it, the rows of a list included, so every error
-appears. `rebind()` after a successful submit resets `touched` to `false`. The option `invalid: 'disable'` keeps Save
+appears. The click sets `touched` on a valid form as well. A successful submit resets it to `false` only where the
+handler returns a value other than `undefined` and the `rebind` option is not `false`: the `SubmitAction` then calls
+`rebind()`. Otherwise the application assigns `form.touched = false` after the submit resolves with a `SubmitResult`.
+The option `invalid: 'disable'` keeps Save
 disabled while the form is invalid instead. A submit function of the application's own does the same with
 `form.touched = true` where `form.valid` is `false` after `await form.settled()`.
 

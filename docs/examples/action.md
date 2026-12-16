@@ -15,7 +15,8 @@ and `reject()`.
   `form.value` is `{ name, email }`, and the template renders the bar with one `v-for` over its fields, from each
   action's `label`, `icon`, `executable` and `busy`.
 - **`executable`.** A button is disabled while its action is not executable. `SubmitAction` makes Submit executable
-  while the form is not `pending`, so Submit is disabled while a validation or the submit runs. Cancel is
+  while no action below the form runs, so Submit is disabled while the submit runs. A validation in progress
+  leaves it enabled: the submit waits for the validation to finish. Cancel is
   executable whatever the form's validity.
 - **Errors on submit.** A field shows its errors once it is `touched`: the field writes `touched = true` when it
   loses focus. Submit on an invalid form, by the button or by Enter, sets `touched` on the form, so every field

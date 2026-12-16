@@ -36,10 +36,13 @@ export interface SubmitOptions {
    */
   lock?: boolean;
   /**
-   * What an invalid target does to the action. `'touch'` (the default): the action stays executable, and `execute()`
-   * sets `target.touched = true`, so every element below it shows its errors, and ends with a
-   * `SubmitRefusedException` with `reason` `'invalid'`. `'disable'`: the action is not executable while the target is
-   * invalid, and `execute()` ends with the same exception without touching the target.
+   * What an invalid target does to the action. `'touch'` (the default): the action stays executable, also while the
+   * target validates, and `execute()` sets `target.touched = true`, so every element below it shows its errors; on
+   * an invalid target it ends with a `SubmitRefusedException` with `reason` `'invalid'`. The errors of an element the
+   * user cannot see or edit (`visibility` other than `'full'`, `access` `'readonly'`) still make the target invalid,
+   * and the touch shows no error the user can act on there. `'disable'`:
+   * the action is not executable while the target is invalid or `pending`, and `execute()` ends with the same
+   * exception without touching the target.
    */
   invalid?: 'touch' | 'disable';
 }
@@ -100,18 +103,21 @@ export class SubmitRefusedException extends CommandException {
 /**
  * Sends the value of `target` to `handler`. On `execute()` it:
  *
- * 1. waits until `target.validating` is false, so a validation started in the same event is finished. It does not
- *    await `target.settled()`: the action is `busy` while it runs, so the target is `pending` until it returns;
- * 2. where `target.valid` is false, sets `target.touched = true` unless `invalid` is `'disable'`, and ends with a
- *    `SubmitRefusedException` with `reason` `'invalid'`, which `execute()` resolves with;
- * 3. removes, from the target and every element below it, the errors whose rule removes them on `'submit'` (see
+ * 1. sets `target.touched = true` unless `invalid` is `'disable'`, which concludes the edit in progress: the errors
+ *    whose rule removes them on `'edit'` are removed where the value has changed since they were written;
+ * 2. waits until `target.validating` is false, so a validation started before or in the same event is finished. It
+ *    does not await `target.settled()`: the action is `busy` while it runs, so the target is `pending` until it
+ *    returns;
+ * 3. where `target.valid` is false, ends with a `SubmitRefusedException` with `reason` `'invalid'`, which
+ *    `execute()` resolves with;
+ * 4. removes, from the target and every element below it, the errors whose rule removes them on `'submit'` (see
  *    `ErrorPolicy`);
- * 4. where the target's `access` is `'editable'` and `lock` is not false, sets it to `'readonly'`;
- * 5. calls `handler(target.value, target)` and awaits it;
- * 6. where the result is not `undefined` and `rebind` is not false, calls `target.rebind(result)`;
- * 7. sets the target's `access` back to `'editable'` where step 4 set it and it is still `'readonly'`, whether the
+ * 5. where the target's `access` is `'editable'` and `lock` is not false, sets it to `'readonly'`;
+ * 6. calls `handler(target.value, target)` and awaits it;
+ * 7. where the result is not `undefined` and `rebind` is not false, calls `target.rebind(result)`;
+ * 8. sets the target's `access` back to `'editable'` where step 5 set it and it is still `'readonly'`, whether the
  *    handler succeeded or failed;
- * 8. calls the next handler in the chain and returns a `SubmitResult`: the action, the value sent and the value
+ * 9. calls the next handler in the chain and returns a `SubmitResult`: the action, the value sent and the value
  *    `handler` returned.
  *
  * A second `execute()` while a submit of the same action is running is refused with a `SubmitRefusedException`
@@ -126,11 +132,13 @@ export class SubmitRefusedException extends CommandException {
  *
  * `'readonly'` sends and validates the target as `'editable'` does, so its `value`, `valid` and `isChanged` do not
  * change and no validator runs because of the lock; the members inherit it through `effectiveAccess`, so every
- * input below the target is not enabled while the handler runs. The rebind in step 6 replaces the target's value
+ * input below the target is not enabled while the handler runs. The rebind in step 7 replaces the target's value
  * with the result, so a change written to the target by code while the handler runs is lost and `isChanged` is
  * false afterwards. `busy` and `pending` report the running submit.
  *
- * `canExecute()` is true while the target is not `pending`; with `invalid` `'disable'`, also only while it is valid.
+ * `canExecute()` is true while nothing at or below the target is `busy`: a validation in progress does not block it,
+ * because step 2 waits for it. With `invalid` `'disable'`, it is true only while the target is valid and not
+ * `pending`.
  */
 export class SubmitAction<R = any> extends TargetedExecuteAction {
   protected readonly target: CommandTarget;
@@ -147,11 +155,10 @@ export class SubmitAction<R = any> extends TargetedExecuteAction {
       try {
         const element = this.targetFor(action);
         if (!element) throw new Error('SubmitAction: the target callback returned no element');
+        // touching first concludes the edit, which removes the errors whose rule removes them on 'edit'
+        if (this.touchesInvalid) element.touched = true;
         await validated(element);
-        if (!element.valid) {
-          if (this.touchesInvalid) element.touched = true;
-          throw new SubmitRefusedException('invalid');
-        }
+        if (!element.valid) throw new SubmitRefusedException('invalid');
         element[RemoveErrorsOnSubmit]();
         const sent = element.value;
         let received: R;
@@ -183,6 +190,7 @@ export class SubmitAction<R = any> extends TargetedExecuteAction {
 
   canExecute(action: FieldBase): boolean {
     const element = this.targetFor(action);
-    return element !== undefined && (this.touchesInvalid || element.valid) && !element.pending;
+    if (element === undefined) return false;
+    return this.touchesInvalid ? !element.busy : element.valid && !element.pending;
   }
 }

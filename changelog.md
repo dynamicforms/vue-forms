@@ -14,10 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- A `SubmitAction` keeps its action executable while the target is invalid; `canExecute()` is false only while the
-  target is `pending`. `execute()` on an invalid target sets `target.touched = true`, so every element below it shows
-  its errors, and resolves with a `SubmitRefusedException` whose `reason` is `'invalid'` without calling the handler.
-  A button bound to `executable` and `Container.confirm()` therefore run the submit on an invalid form. The previous
+- A `SubmitAction` keeps its action executable while the target is invalid or validates; `canExecute()` is false
+  only while an action at or below the target is `busy`. `execute()` sets `target.touched = true` before it waits for
+  the validation and checks `valid`, so the errors the touch removes (rule `removeOn` `'edit'`, value changed) do not
+  refuse the submit. On an invalid target every element below it shows its errors, and `execute()` resolves with a
+  `SubmitRefusedException` whose `reason` is `'invalid'` without calling the handler. A button bound to `executable`
+  and `Container.confirm()` therefore run the submit on an invalid form and during a validation. The previous
   behaviour is `new SubmitAction(target, handler, { invalid: 'disable' })`.
 
 ## [3.0.0-alpha.7] - 2026-12-03

@@ -346,19 +346,26 @@ describe('SubmitAction', () => {
     ['touch', true],
     ['disable', false],
   ] as const)(
-    'with invalid %s, is executable on an invalid target: %s, and never while it is pending',
-    (invalid, whileInvalid) => {
+    'with invalid %s, is executable on an invalid or validating target: %s, and never while an action below it runs',
+    async (invalid, whileInvalid) => {
+      let finish: () => void = () => null;
       const form = new Group({
         name: new Field({ value: '', validators: [new Validators.Required()] }),
         save: new Action({ actions: [new SubmitAction(holder, () => undefined, { invalid })] }),
+        other: new Action({ actions: [new ExecuteAction(() => new Promise<void>((r) => (finish = r)))] }),
       });
 
       expect(form.fields.save.executable).toBe(whileInvalid);
       form.fields.name.value = 'x';
       expect(form.fields.save.executable).toBe(true);
       beginValidating(form.fields.name);
-      expect(form.fields.save.executable).toBe(false);
+      expect(form.fields.save.executable).toBe(whileInvalid);
       endValidating(form.fields.name);
+      expect(form.fields.save.executable).toBe(true);
+      const running = form.fields.other.execute();
+      expect(form.fields.save.executable).toBe(false);
+      finish();
+      await running;
       expect(form.fields.save.executable).toBe(true);
     },
   );
