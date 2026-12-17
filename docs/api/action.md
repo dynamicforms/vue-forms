@@ -156,7 +156,7 @@ if (result === undefined) {
 | `handler` | `(value, target) => R \| Promise<R>` | Sends `value` (the target's `value`) and returns what was received |
 | `options.rebind` | `boolean` (`SubmitOptions`) | Default `true`: a result other than `undefined` is written back with `target.rebind(result)`, which makes it the new baseline |
 | `options.lock` | `boolean` (`SubmitOptions`) | Default `true`: an `'editable'` target is `'readonly'` while `handler` runs |
-| `options.invalid` | `'touch' \| 'disable'` (`SubmitOptions`) | Default `'touch'`: the action is not executable only while a submit of the target runs; an invalid target, a validation and a promise passed to `keepPending()` do not disable it. `execute()` sets `target.touched = true` and waits for the validation and the promises before it checks `valid`. The errors of an element the user cannot see or edit (`visibility` other than `'full'`, `access` `'readonly'`) still make the target invalid, and the touch shows no error the user can act on there. `'disable'`: the action is not executable while the target is invalid or `pending`, and `execute()` refuses without touching it |
+| `options.invalid` | `'touch' \| 'disable'` (`SubmitOptions`) | Default `'touch'`: the action is not executable only while a submit runs whose target overlaps this one (the same element, a container above it or an element below it), by this or another `SubmitAction`; an invalid target, a validation and a promise passed to `keepPending()` do not disable it. `execute()` sets `target.touched = true` and waits for the validation and the promises before it checks `valid`. The errors of an element the user cannot see or edit (`visibility` other than `'full'`, `access` `'readonly'`) still make the target invalid, and the touch shows no error the user can act on there. `'disable'`: the action is not executable while the target is invalid or `pending` or such a submit runs, and `execute()` refuses without touching it |
 
 On `execute()` it:
 
@@ -167,7 +167,9 @@ On `execute()` it:
    [`keepPending()`](/api/field-base#keeppending-promise-promise-p) at or below the target is unsettled, so a
    validation started before or in the same event is finished and an upload in progress has written its result. It
    does not await `target.settled()`: the action is `busy` while it runs, so the target is `pending` until it
-   returns;
+   returns. Unless `options.invalid` is `'disable'`, it then sets `target.touched = true` again, so a value written
+   meanwhile (an upload replacing a file the server refused) concludes its edit as in step 1, and waits for the
+   validation that starts;
 3. where `target.valid` is `false`, ends with a `SubmitRefusedException` whose `reason` is `'invalid'`, which
    `execute()` resolves with;
 4. removes, from the target and every element below it, the errors whose rule removes them on `'submit'`
@@ -199,19 +201,31 @@ draws a form differently while it submits reads them.
 The rebind in step 7 replaces the target's value with the result. A change written to the target by code while
 `handler` runs is lost, and `isChanged` is `false` afterwards.
 
-A second `execute()` while a submit of the same action is running resolves with a `SubmitRefusedException` whose
-`reason` is `'running'` and does not call `handler`. Writing a server's field errors to the fields is the handler's:
-it writes them to `field.errors` before it throws, as in
+Step 2 waits for a promise passed to `keepPending()` until it settles. A promise that never settles keeps the submit
+waiting and its action not executable, and nothing reports it; the application settles every such promise, for example
+with a timeout on the upload. Removing the element with the promise from the target ends the wait.
+
+A promise that rejects ends the wait as a fulfilled one does. A submit started during an upload whose promise rejects
+sends the target without the new value: the field keeps the value it had before the upload, and step 3 refuses the
+submit only where that value is invalid. A rendering layer that shows the failed upload on the field writes an error
+to it before the promise settles, which makes the target invalid.
+
+An `execute()` while a submit runs, by this or another `SubmitAction`, whose target is the target, a container above
+it or an element below it resolves with a `SubmitRefusedException` whose `reason` is `'running'` and does not call
+`handler`, whatever `options.invalid` is; `canExecute()` is `false` meanwhile. Writing a server's field errors to the
+fields is the handler's: it writes them to `field.errors` before it throws, as in
 [Showing errors the server returned](/guide/cookbook#showing-errors-the-server-returned).
 
-With the default `options.invalid` `'touch'`, `canExecute()` is `false` only while a submit of the target, by this
-or another `SubmitAction`, runs. A validation in progress and a promise passed to `keepPending()` (an upload) do not
+With the default `options.invalid` `'touch'`, `canExecute()` is `false` only while a submit runs, by this or another
+`SubmitAction`, whose target is the target, a container above it or an element below it: a Save of a nested group and
+a Save of the form around it do not run at the same time, so neither sends the values the other is saving nor rebinds
+them. A validation in progress and a promise passed to `keepPending()` (an upload) do not
 disable the action: `execute()` waits for them in step 2, so Enter during an upload submits the uploaded value. A
 button bound to
 `executable` stays enabled on an invalid form, and a click or `Container.confirm()` sets `touched` on every element
 below the target, so a rendering layer that shows the errors of touched fields shows every error, including those of
 fields the user has not visited. The target stays `touched` after a successful submit unless step 7 rebinds it. With
-`'disable'`, `canExecute()` is `true` only while the target is valid and not `pending`. An
+`'disable'`, `canExecute()` is `true` only while the target is valid and not `pending` and no such submit runs. An
 error whose rule removes it on `'submit'` does not count towards `valid`, so it never keeps the submit that removes it
 from running.
 
@@ -223,7 +237,7 @@ Every outcome of a submit is the resolved value of `execute()` (and of `Containe
 | `SubmitResult` | the handler returned; the target is rebound to the result (see `options.rebind`) |
 | `SubmitFailedException` | the handler threw or rejected; `cause` is the error, and the target is not changed |
 | `SubmitRefusedException`, `reason` `'invalid'` | the target is invalid after its validation finished; the handler was not called, and the target is `touched` unless `options.invalid` is `'disable'` |
-| `SubmitRefusedException`, `reason` `'running'` | a submit of the same action is running; the handler was not called |
+| `SubmitRefusedException`, `reason` `'running'` | a submit runs whose target is the target, a container above it or an element below it; the handler was not called |
 
 `reason` is of the exported type `SubmitRefusalReason`, `'invalid' | 'running'`.
 `SubmitFailedException` and `SubmitRefusedException` extend the abstract `CommandException`, which extends

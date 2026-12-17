@@ -364,6 +364,52 @@ describe('a SubmitAction on a field whose server error the user has corrected wi
   });
 });
 
+describe('a SubmitAction confirmed while a new file replaces one the server refused', () => {
+  describe.each(
+    ASYNC_TIMINGS.flatMap((timing) => (['ok', 'fail'] as const).map((outcome) => [timing, outcome] as const)),
+  )('upload answers %s, %s', (timing, outcome) => {
+    it.each(['field', 'form'] as const)(
+      'submits the new file on the first confirm(), with the server error on the %s',
+      async (where) => {
+        const handler = vi.fn((sent: unknown) => sent);
+        const form = new Group({
+          name: new Field({ value: 'Ada' }),
+          logo: new Field<string | null>({ value: 'id-old' }),
+          save: new Action({
+            value: { defaultConfirm: true },
+            actions: [new SubmitAction((action) => action.parent, handler)],
+          }),
+        });
+        const logo = form.fields.logo as Field<string | null>;
+        (where === 'field' ? logo : form).errors = [new ValidationError('app.too_big', {}, 'too big', 'server')];
+
+        const upload = logo
+          .keepPending(
+            (
+              answer(timing, () => {
+                if (outcome === 'fail') throw new Error('upload failed');
+                return 'id-new';
+              }) as Promise<string>
+            ).then((id) => (logo.value = id)),
+          )
+          .catch(() => undefined);
+        const result = await form.confirm();
+        await upload;
+
+        if (outcome === 'ok') {
+          expect(handler).toHaveBeenCalledTimes(1);
+          expect(result).toMatchObject({ sent: { name: 'Ada', logo: 'id-new' } });
+        } else {
+          // the refused file is still in the form
+          expect(handler).not.toHaveBeenCalled();
+          expect((result as SubmitRefusedException).reason).toBe('invalid');
+          expect(codes(where === 'field' ? logo : form)).toEqual(['app.too_big']);
+        }
+      },
+    );
+  });
+});
+
 describe('a RejectAction runs while the validation of the edit is in flight', () => {
   describe.each(ASYNC_TIMINGS)('validator answers %s', (timing) => {
     it.each(['bad', 'down'])('puts the record back and drops the verdict on %s', async (value) => {
@@ -620,6 +666,24 @@ describe('an upload passed to keepPending() answers', () => {
           expect(form.access).toBe('editable');
         },
       );
+
+      it('refuses Save and close executed directly while Save waits for the upload', async () => {
+        const { handler, pick, logo, save } = uploadForm(timing, outcome);
+        const closing = vi.fn();
+        const form = save.parent as Group;
+        const saveAndClose = new Action({ actions: [new SubmitAction(form, closing)] });
+
+        const upload = pick(logo, 'logo').catch(() => undefined);
+        const saving = save.execute();
+        expect(saveAndClose.executable).toBe(false);
+        const refused = await saveAndClose.execute();
+        await Promise.all([saving, upload]);
+
+        expect((refused as SubmitRefusedException).reason).toBe('running');
+        expect(closing).not.toHaveBeenCalled();
+        expect(handler).toHaveBeenCalledTimes(outcome === 'ok' ? 1 : 0);
+        expect(saveAndClose.executable).toBe(true);
+      });
 
       it("with invalid 'disable', disables Save during the upload and enables it on a valid result", async () => {
         const { form, handler, pick, logo, save } = uploadForm(timing, outcome, 'disable');

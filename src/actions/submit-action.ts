@@ -37,13 +37,14 @@ export interface SubmitOptions {
   lock?: boolean;
   /**
    * What an invalid or `pending` target does to the action. `'touch'` (the default): the action is not executable
-   * only while a submit of the target is running. An invalid target, a validation and a promise passed to
+   * only while a submit runs whose target overlaps this one: the same element, a container above it or an element
+   * below it, by this or another `SubmitAction`. An invalid target, a validation and a promise passed to
    * `keepPending()` do not disable it: `execute()` sets `target.touched = true`, so every element below it shows its
    * errors, waits for the validation and the promises, and on an invalid target ends with a `SubmitRefusedException`
    * with `reason` `'invalid'`. The errors of an element the user cannot see or edit (`visibility` other than
    * `'full'`, `access` `'readonly'`) still make the target invalid, and the touch shows no error the user can act on
-   * there. `'disable'`: the action is not executable while the target is invalid or `pending`, and `execute()` ends
-   * with the same exception without touching the target.
+   * there. `'disable'`: the action is not executable while the target is invalid or `pending` or such a submit
+   * runs, and `execute()` ends with the same exception without touching the target.
    */
   invalid?: 'touch' | 'disable';
 }
@@ -58,16 +59,39 @@ export interface SubmitResult<R = any> {
   received: R;
 }
 
-/** The number of running submits per target, created on first access, so `canExecute()` re-renders a button. */
-const submitCounters = new WeakMap<FieldBase, Ref<number>>();
+/** Reactive counts of running submits, created on first access, so `canExecute()` re-renders a button. */
+const targetCounters = new WeakMap<FieldBase, Ref<number>>();
+const subtreeCounters = new WeakMap<FieldBase, Ref<number>>();
 
-function submits(target: FieldBase): Ref<number> {
-  let count = submitCounters.get(target);
+function counter(counters: WeakMap<FieldBase, Ref<number>>, element: FieldBase): Ref<number> {
+  let count = counters.get(element);
   if (!count) {
     count = ref(0);
-    submitCounters.set(target, count);
+    counters.set(element, count);
   }
   return count;
+}
+
+/**
+ * Counts a submit of `target`: on the target, and on it and every container above it as a submit at or below them.
+ * Returns the function that ends the count on the same elements.
+ */
+function startSubmit(target: FieldBase): () => void {
+  const chain: Ref<number>[] = [counter(targetCounters, target)];
+  for (let element: FieldBase | undefined = target; element; element = element.parent) {
+    chain.push(counter(subtreeCounters, element));
+  }
+  chain.forEach((count) => count.value++);
+  return () => chain.forEach((count) => count.value--);
+}
+
+/** True while a submit runs on `target`, on an element below it or on a container above it. */
+function overlappingSubmit(target: FieldBase): boolean {
+  if (counter(subtreeCounters, target).value > 0) return true;
+  for (let above = target.parent; above; above = above.parent) {
+    if (counter(targetCounters, above).value > 0) return true;
+  }
+  return false;
 }
 
 /**
@@ -104,7 +128,10 @@ export class SubmitFailedException extends CommandException {
   }
 }
 
-/** Why a `SubmitAction` refused to submit: the target is invalid, or a submit of the same action is running. */
+/**
+ * Why a `SubmitAction` refused to submit: the target is invalid, or a submit runs whose target is the target, a
+ * container above it or an element below it.
+ */
 export type SubmitRefusalReason = 'invalid' | 'running';
 
 /**
@@ -113,7 +140,7 @@ export type SubmitRefusalReason = 'invalid' | 'running';
  */
 export class SubmitRefusedException extends CommandException {
   constructor(public readonly reason: SubmitRefusalReason) {
-    super(reason === 'invalid' ? 'the submitted element is invalid' : 'a submit of this action is already running');
+    super(reason === 'invalid' ? 'the submitted element is invalid' : 'a submit of an overlapping target is running');
   }
 }
 
@@ -125,7 +152,8 @@ export class SubmitRefusedException extends CommandException {
  * 2. waits until `target.validating` is false and no promise passed to `keepPending()` at or below the target is
  *    unsettled, so a validation started before or in the same event is finished and an upload in progress has
  *    written its result. It does not await `target.settled()`: the action is `busy` while it runs, so the target is
- *    `pending` until it returns;
+ *    `pending` until it returns. Unless `invalid` is `'disable'`, it then sets `target.touched = true` again, so a
+ *    value written meanwhile (an upload) concludes its edit as in step 1, and waits for the validation that starts;
  * 3. where `target.valid` is false, ends with a `SubmitRefusedException` with `reason` `'invalid'`, which
  *    `execute()` resolves with;
  * 4. removes, from the target and every element below it, the errors whose rule removes them on `'submit'` (see
@@ -138,8 +166,9 @@ export class SubmitRefusedException extends CommandException {
  * 9. calls the next handler in the chain and returns a `SubmitResult`: the action, the value sent and the value
  *    `handler` returned.
  *
- * A second `execute()` while a submit of the same action is running is refused with a `SubmitRefusedException`
- * with `reason` `'running'`.
+ * An `execute()` while a submit runs, by this or another `SubmitAction`, whose target is the target, a container
+ * above it or an element below it, is refused with a `SubmitRefusedException` with `reason` `'running'`, as
+ * `canExecute()` reports.
  *
  * A `handler` that throws or rejects ends the submit with a `SubmitFailedException` whose `cause` is the error;
  * `execute()` resolves with it and the target is not changed. Mapping a server's field errors to the fields is the
@@ -154,9 +183,15 @@ export class SubmitRefusedException extends CommandException {
  * with the result, so a change written to the target by code while the handler runs is lost and `isChanged` is
  * false afterwards. `busy` and `pending` report the running submit.
  *
- * `canExecute()` is false while a submit of the target, by this or another `SubmitAction`, is running; a validation
+ * A promise passed to `keepPending()` that never settles keeps step 2 waiting and the action not executable; the
+ * application settles it (an upload timeout). Removing the element with the promise from the target ends the wait.
+ * A promise that rejects ends the wait as well: the field keeps the value it had before the upload, and the submit
+ * sends that value.
+ *
+ * `canExecute()` is false while a submit runs, by this or another `SubmitAction`, whose target is the target, a
+ * container above it or an element below it: two such submits would send and rebind the same values. A validation
  * or a promise passed to `keepPending()` does not make it false, because step 2 waits for them. With `invalid`
- * `'disable'`, it is true only while the target is valid and not `pending`.
+ * `'disable'`, it is true only while the target is valid and not `pending` and no such submit runs.
  */
 export class SubmitAction<R = any> extends TargetedExecuteAction {
   protected readonly target: CommandTarget;
@@ -167,18 +202,19 @@ export class SubmitAction<R = any> extends TargetedExecuteAction {
     options: SubmitOptions = {},
   ) {
     super(async (action, supr, params): Promise<SubmitResult<R>> => {
-      const run = this.state(action, () => ({ running: false }));
-      if (run.running) throw new SubmitRefusedException('running');
-      run.running = true;
-      let submitting: Ref<number> | undefined;
+      const element = this.targetFor(action);
+      if (!element) throw new Error('SubmitAction: the target callback returned no element');
+      if (overlappingSubmit(element)) throw new SubmitRefusedException('running');
+      const endSubmit = startSubmit(element);
       try {
-        const element = this.targetFor(action);
-        if (!element) throw new Error('SubmitAction: the target callback returned no element');
-        submitting = submits(element);
-        submitting.value++;
         // touching first concludes the edit, which removes the errors whose rule removes them on 'edit'
         if (this.touchesInvalid) element.touched = true;
         await validated(element);
+        if (this.touchesInvalid) {
+          // a value written while the submit waited (an upload) concludes its edit as well
+          element.touched = true;
+          await validated(element);
+        }
         if (!element.valid) throw new SubmitRefusedException('invalid');
         element[RemoveErrorsOnSubmit]();
         const sent = element.value;
@@ -200,8 +236,7 @@ export class SubmitAction<R = any> extends TargetedExecuteAction {
         await supr(action, params);
         return { action, sent, received };
       } finally {
-        run.running = false;
-        if (submitting) submitting.value--;
+        endSubmit();
       }
     });
     this.target = target;
@@ -213,6 +248,7 @@ export class SubmitAction<R = any> extends TargetedExecuteAction {
   canExecute(action: FieldBase): boolean {
     const element = this.targetFor(action);
     if (element === undefined) return false;
-    return this.touchesInvalid ? submits(element).value === 0 : element.valid && !element.pending;
+    if (overlappingSubmit(element)) return false;
+    return this.touchesInvalid || (element.valid && !element.pending);
   }
 }

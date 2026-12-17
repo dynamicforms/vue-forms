@@ -312,24 +312,45 @@ describe('SubmitAction', () => {
     expect(form.fields.name.value).toBe('Grace');
   });
 
-  it('refuses a second execute() while a submit of the same action is running', async () => {
-    let settle: (value: unknown) => void = () => null;
-    const handler = vi.fn(() => new Promise((resolve) => (settle = resolve)));
-    const form = new Group({
-      name: new Field({ value: 'a' }),
-      save: new Action({ actions: [new SubmitAction(holder, handler)] }),
-    });
+  it.each(['the same action', 'another action on the same target', 'a container above', 'an element below'])(
+    'refuses execute() while %s submits, and accepts one after it',
+    async (where) => {
+      let settle: (value: unknown) => void = () => null;
+      const handler = vi.fn().mockImplementationOnce(() => new Promise((resolve) => (settle = resolve)));
+      const other = vi.fn();
+      const form = new Group({
+        club: new Group({
+          name: new Field({ value: 'a' }),
+          save: new Action({
+            actions: [new SubmitAction(holder, where === 'a container above' ? other : handler, { lock: false })],
+          }),
+          saveAndClose: new Action({ actions: [new SubmitAction(holder, other)] }),
+        }),
+        save: new Action({
+          actions: [new SubmitAction(holder, where === 'a container above' ? handler : other, { lock: false })],
+        }),
+      });
+      const club = form.fields.club.fields;
+      const [first, second] = {
+        'the same action': [club.save, club.save],
+        'another action on the same target': [club.save, club.saveAndClose],
+        'a container above': [form.fields.save, club.save],
+        'an element below': [club.save, form.fields.save],
+      }[where]!;
 
-    const first = form.fields.save.execute();
-    await Promise.resolve();
-    const second = await form.fields.save.execute();
-    settle(undefined);
-    await first;
+      const running = first.execute();
+      await Promise.resolve();
+      const refused = await second.execute();
+      settle(undefined);
+      await running;
 
-    expect(second).toBeInstanceOf(SubmitRefusedException);
-    expect(second.reason).toBe('running');
-    expect(handler).toHaveBeenCalledTimes(1);
-  });
+      expect(refused).toBeInstanceOf(SubmitRefusedException);
+      expect(refused.reason).toBe('running');
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(other).not.toHaveBeenCalled();
+      expect(await second.execute()).not.toBeInstanceOf(CommandException);
+    },
+  );
 
   it('submits an element given directly', async () => {
     const handler = vi.fn();
@@ -374,22 +395,41 @@ describe('SubmitAction', () => {
     },
   );
 
-  it.each([undefined, 'touch', 'disable'] as const)(
-    'with invalid %s, is not executable while a submit of its target runs, also by another action',
-    async (invalid) => {
+  it.each(
+    ([undefined, 'touch', 'disable'] as const).flatMap((invalid) =>
+      ['the same target', 'a container above', 'an element below'].map((where) => [invalid, where] as const),
+    ),
+  )(
+    'with invalid %s, is not executable while another action submits %s, and executes after it',
+    async (invalid, where) => {
       let settle: () => void = () => null;
       const answered = new Promise<void>((r) => (settle = r));
+      // lock false, so the running submit does not disable the other action through effectiveAccess
+      const running = (target: (action: FieldBase) => FieldBase | undefined) =>
+        new Action({ actions: [new SubmitAction(target, () => answered, { lock: false })] });
+      const other = (target: (action: FieldBase) => FieldBase | undefined) =>
+        new Action({ actions: [new SubmitAction(target, () => undefined, { invalid })] });
       const form = new Group({
-        name: new Field({ value: 'Ada' }),
-        save: new Action({ actions: [new SubmitAction(holder, () => answered)] }),
-        saveAndClose: new Action({ actions: [new SubmitAction(holder, () => undefined, { invalid })] }),
+        club: new Group({
+          name: new Field({ value: 'Ada' }),
+          save: where === 'a container above' ? other(holder) : running(holder),
+        }),
+        save:
+          where === 'a container above'
+            ? running(holder)
+            : other(where === 'the same target' ? (action) => (action.parent as Group).fields.club : holder),
       });
+      const [first, second] =
+        where === 'a container above'
+          ? [form.fields.save, form.fields.club.fields.save]
+          : [form.fields.club.fields.save, form.fields.save];
 
-      const running = form.fields.save.execute();
-      expect(form.fields.saveAndClose.executable).toBe(false);
+      expect(second.executable).toBe(true);
+      const submitting = first.execute();
+      expect(second.executable).toBe(false);
       settle();
-      await running;
-      expect(form.fields.saveAndClose.executable).toBe(true);
+      await submitting;
+      expect(second.executable).toBe(true);
     },
   );
 

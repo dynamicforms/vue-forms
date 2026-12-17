@@ -426,7 +426,8 @@ export abstract class FieldBase<T = any, X extends object = Extras> {
    * Each call is counted on its own. A value write, `rebind()`, a transaction rollback or removing the element from
    * its container does not end the count; a removed element no longer makes its former container `pending`.
    * `promise` must not await a `SubmitAction` of this element or of a container above it: the submit waits for
-   * `promise`.
+   * `promise`. A `promise` that never settles keeps the element `pending` and such a submit waiting; the caller
+   * settles it, for example with a timeout on the upload.
    */
   keepPending<P>(promise: PromiseLike<P>): Promise<P> {
     this.#state.pendingPromiseCount++;
